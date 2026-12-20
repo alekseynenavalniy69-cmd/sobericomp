@@ -1,17 +1,5 @@
-import {
-    createAssemblyCamera
-} from "./assemblyCamera.js";
-import {
-    createWorkstation
-} from "./workstation.js";
-
-import {
-    createAssembly
-} from "./assembly.js";
 import * as THREE from "three";
-import {
-    createInteraction
-} from "./interaction.js";
+
 import {
     VRButton
 } from "three/addons/webxr/VRButton.js";
@@ -28,7 +16,29 @@ import {
     animateComponents
 } from "./components.js";
 
-import { createControls } from "./controls.js";
+import {
+    createControls
+} from "./controls.js";
+
+import {
+    createInteraction
+} from "./interaction.js";
+
+import {
+    createWorkstation
+} from "./workstation.js";
+
+import {
+    createAssemblyCamera
+} from "./assemblyCamera.js";
+
+import {
+    createAssembly
+} from "./assembly.js";
+
+
+console.log("🚀 Инициализация СобериКомп v0.4.1");
+
 
 // ===============================
 // СЦЕНА
@@ -44,8 +54,9 @@ scene.fog = new THREE.Fog(
     28
 );
 
+
 // ===============================
-// КАМЕРА
+// ОСНОВНАЯ КАМЕРА
 // ===============================
 
 const camera = new THREE.PerspectiveCamera(
@@ -62,6 +73,9 @@ camera.position.set(
 );
 
 scene.add(camera);
+
+console.log("✅ Основная камера создана");
+
 
 // ===============================
 // РЕНДЕРЕР
@@ -81,9 +95,12 @@ renderer.setPixelRatio(
     Math.min(window.devicePixelRatio, 1.5)
 );
 
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.outputColorSpace =
+    THREE.SRGBColorSpace;
 
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping =
+    THREE.ACESFilmicToneMapping;
+
 renderer.toneMappingExposure = 1.2;
 
 renderer.xr.enabled = true;
@@ -91,6 +108,9 @@ renderer.xr.enabled = true;
 document
     .getElementById("app")
     .appendChild(renderer.domElement);
+
+console.log("✅ Рендерер создан");
+
 
 // ===============================
 // ОКРУЖЕНИЕ
@@ -102,6 +122,14 @@ const obstacles = createRoom(scene);
 
 const components = createComponents(scene);
 
+console.log("✅ Комната создана");
+
+console.log(
+    "✅ Количество комплектующих:",
+    components.length
+);
+
+
 // ===============================
 // УПРАВЛЕНИЕ
 // ===============================
@@ -111,6 +139,10 @@ const desktop = createControls(
     renderer,
     obstacles
 );
+
+console.log("✅ Управление создано");
+
+
 // ===============================
 // ВЗАИМОДЕЙСТВИЕ С ПРЕДМЕТАМИ
 // ===============================
@@ -121,9 +153,10 @@ const interaction = createInteraction(
     components,
     desktop
 );
-// ===============================
-// WEBXR
-// ===============================
+
+console.log("✅ Взаимодействие создано");
+
+
 // ===============================
 // РАБОЧАЯ СТАНЦИЯ
 // ===============================
@@ -133,63 +166,129 @@ const workstation = createWorkstation(
     interaction
 );
 
+console.log("✅ Рабочая станция создана");
+
+
+// ===============================
+// КАМЕРА СБОРКИ
+// ===============================
+
+const assemblyCamera =
+    createAssemblyCamera(renderer);
+
+console.log("✅ Камера сборки создана");
+
+
 // ===============================
 // МИНИ-ИГРА СО СБОРКОЙ
 // ===============================
 
 const assembly = createAssembly(
-
-console.log("✅ Рабочая станция создана");
+    scene,
+    camera,
+    renderer,
+    desktop,
+    interaction,
+    workstation,
+    assemblyCamera
+);
 
 console.log("✅ Система сборки создана");
-const vrButton = VRButton.createButton(renderer);
+
+
+// ===============================
+// WEBXR
+// ===============================
+
+const vrButton = VRButton.createButton(
+    renderer
+);
 
 document.body.appendChild(vrButton);
 
 const menu = document.getElementById("menu");
+
 const hud = document.getElementById("hud");
 
-const desktopPosition = new THREE.Vector3();
-const desktopQuaternion = new THREE.Quaternion();
+const desktopPosition =
+    new THREE.Vector3();
+
+const desktopQuaternion =
+    new THREE.Quaternion();
 
 const xrRig = new THREE.Group();
 
 scene.add(xrRig);
 
-renderer.xr.addEventListener("sessionstart", () => {
 
-    desktopPosition.copy(camera.position);
-    desktopQuaternion.copy(camera.quaternion);
+// ===============================
+// ВХОД В VR
+// ===============================
 
-    if (desktop.controls.isLocked) {
-        desktop.controls.unlock();
+renderer.xr.addEventListener(
+    "sessionstart",
+    () => {
+
+        desktopPosition.copy(
+            camera.position
+        );
+
+        desktopQuaternion.copy(
+            camera.quaternion
+        );
+
+        if (desktop.controls.isLocked) {
+
+            desktop.controls.unlock();
+        }
+
+        menu.classList.add("hidden");
+
+        hud.classList.add("hidden");
+
+        xrRig.position.set(
+            CONFIG.player.spawn.x,
+            0,
+            CONFIG.player.spawn.z
+        );
+
+        xrRig.add(camera);
+
+        camera.position.set(0, 0, 0);
+
+        camera.rotation.set(0, 0, 0);
+
+        console.log("🥽 VR-режим активирован");
     }
+);
 
-    menu.classList.add("hidden");
-    hud.classList.add("hidden");
 
-    xrRig.position.set(
-        CONFIG.player.spawn.x,
-        0,
-        CONFIG.player.spawn.z
-    );
+// ===============================
+// ВЫХОД ИЗ VR
+// ===============================
 
-    xrRig.add(camera);
+renderer.xr.addEventListener(
+    "sessionend",
+    () => {
 
-    camera.position.set(0, 0, 0);
-    camera.rotation.set(0, 0, 0);
-});
+        scene.add(camera);
 
-renderer.xr.addEventListener("sessionend", () => {
+        camera.position.copy(
+            desktopPosition
+        );
 
-    scene.add(camera);
+        camera.quaternion.copy(
+            desktopQuaternion
+        );
 
-    camera.position.copy(desktopPosition);
-    camera.quaternion.copy(desktopQuaternion);
+        menu.classList.remove("hidden");
 
-    menu.classList.remove("hidden");
-    hud.classList.add("hidden");
-});
+        hud.classList.add("hidden");
+
+        console.log("🖥️ Возврат в Desktop");
+    }
+);
+
 
 // ===============================
 // ИЗМЕНЕНИЕ РАЗМЕРА ОКНА
@@ -208,6 +307,7 @@ window.addEventListener("resize", () => {
     );
 });
 
+
 // ===============================
 // ИГРОВОЙ ЦИКЛ
 // ===============================
@@ -223,14 +323,14 @@ function animate() {
 
     const time = clock.elapsedTime;
 
-    // Передвижение игрока
+    // 1. Передвижение персонажа
 
     if (!interaction.isInspecting()) {
 
         desktop.update(delta);
     }
 
-    // Вращение экспонатов
+    // 2. Анимация экспонатов
 
     animateComponents(
         components,
@@ -238,23 +338,33 @@ function animate() {
         delta
     );
 
-    // Обновление взаимодействий
+    // 3. Взаимодействие с комплектующими
 
     interaction.update(delta);
 
+    // 4. Обновление монитора
+
     workstation.update();
+
+    // 5. Обновление камеры сборки
 
     assemblyCamera.update(delta);
 
+    // 6. Обновление мини-игры
+
     assembly.update();
 
-    // Выбор камеры
+    // 7. Выбор активной камеры
 
     const useAssemblyCamera =
         assemblyCamera.isActive() &&
         !renderer.xr.isPresenting;
 
+    // 8. Отрисовка сцены
+
     if (useAssemblyCamera) {
+
+        // Режим сборки — вид сверху
 
         renderer.render(
             scene,
@@ -263,19 +373,29 @@ function animate() {
 
     } else {
 
+        // Обычный режим — вид от первого лица
+
         renderer.render(
             scene,
             camera
         );
 
+        // Предмет в руках при осмотре
+
         interaction.render();
     }
 }
 
-  
+
+// ===============================
+// ЗАПУСК ПРИЛОЖЕНИЯ
+// ===============================
+
 renderer.setAnimationLoop(animate);
 
-console.log("СобериКомп v0.3 загружен");
+console.log("✅ СобериКомп v0.4.1 загружен");
+
+
 // ===============================
 // РЕЖИМ РАЗРАБОТЧИКА
 // ===============================
@@ -284,14 +404,18 @@ const debugMode = new URLSearchParams(
     window.location.search
 ).get("debug") === "1";
 
+
 if (debugMode) {
 
-    console.log("🛠 Режим разработчика активирован");
+    console.log(
+        "🛠 Режим разработчика активирован"
+    );
 
-    const debugLabel = document.createElement("div");
+    const debugLabel =
+        document.createElement("div");
 
     debugLabel.textContent =
-        "DEV MODE | F2 — НАЧАТЬ СБОРКУ";
+        "DEV MODE | F2 — СБОРКА";
 
     debugLabel.style.cssText = `
         position: fixed;
@@ -306,11 +430,9 @@ if (debugMode) {
         color: #ffce54;
 
         font-family: monospace;
-
         font-size: 13px;
 
         border: 1px solid #ffce54;
-
         border-radius: 6px;
 
         z-index: 1000;
@@ -320,20 +442,104 @@ if (debugMode) {
 
     document.body.appendChild(debugLabel);
 
+
+    // Доступ к объектам игры
+    // через консоль браузера
+
+    window.game = {
+
+        scene,
+
+        camera,
+
+        renderer,
+
+        desktop,
+
+        interaction,
+
+        workstation,
+
+        assembly,
+
+        assemblyCamera,
+
+        components,
+
+        obstacles,
+
+        THREE
+    };
+
+
+    // Горячие клавиши разработчика
+
     window.addEventListener("keydown", event => {
 
         if (event.repeat) return;
-
-        if (event.code !== "F2") return;
 
         if (renderer.xr.isPresenting) return;
 
         if (interaction.isInspecting()) return;
 
-        event.preventDefault();
 
-        assembly.startAssembly();
+        // F2 — запуск сборки
 
-        
+        if (event.code === "F2") {
+
+            event.preventDefault();
+
+            assembly.startAssembly();
+
+            console.log(
+                "🛠 Сборка запущена"
+            );
+        }
+
+
+        // F3 — информация о состоянии игры
+
+        if (event.code === "F3") {
+
+            event.preventDefault();
+
+            console.table({
+
+                "Сборка активна":
+                    assembly.isActive(),
+
+                "Камера сверху":
+                    assemblyCamera.isActive(),
+
+                "Режим сборки":
+                    desktop.isAssemblyMode(),
+
+                "Пауза":
+                    desktop.isPaused(),
+
+                "Изучено деталей":
+                    interaction.getStudiedCount(),
+
+                "Установлено деталей":
+                    assembly.getInstalledCount(),
+
+                "Ошибки":
+                    assembly.getErrors(),
+
+                "Подсказки":
+                    assembly.getHints(),
+
+                "Оценка":
+                    assembly.getScore(),
+
+                "Сборка завершена":
+                    assembly.isCompleted()
+            });
+
+            console.log(
+                "Текущий этап:",
+                assembly.getCurrentStep()
+            );
+        }
     });
 }

@@ -138,13 +138,6 @@ const workstation = createWorkstation(
 // ===============================
 
 const assembly = createAssembly(
-    scene,
-    camera,
-    renderer,
-    desktop,
-    interaction,
-    workstation
-);
 
 console.log("✅ Рабочая станция создана");
 
@@ -230,15 +223,14 @@ function animate() {
 
     const time = clock.elapsedTime;
 
-    // Передвижение доступно только тогда,
-    // когда игрок не осматривает предмет.
+    // Передвижение игрока
 
     if (!interaction.isInspecting()) {
 
         desktop.update(delta);
     }
 
-    // Анимация комплектующих на стендах.
+    // Вращение экспонатов
 
     animateComponents(
         components,
@@ -246,24 +238,38 @@ function animate() {
         delta
     );
 
-    // Проверка наведения и осмотра.
+    // Обновление взаимодействий
 
     interaction.update(delta);
-// Обновляем экран монитора
 
-workstation.update();
+    workstation.update();
 
-// Обновляем мини-игру
+    assemblyCamera.update(delta);
 
-assembly.update();
-    // Отрисовываем лабораторию.
+    assembly.update();
 
-    renderer.render(scene, camera);
+    // Выбор камеры
 
-    // Поверх лаборатории отрисовываем
-    // предмет, находящийся в руках.
+    const useAssemblyCamera =
+        assemblyCamera.isActive() &&
+        !renderer.xr.isPresenting;
 
-    interaction.render();
+    if (useAssemblyCamera) {
+
+        renderer.render(
+            scene,
+            assemblyCamera.camera
+        );
+
+    } else {
+
+        renderer.render(
+            scene,
+            camera
+        );
+
+        interaction.render();
+    }
 }
 
   

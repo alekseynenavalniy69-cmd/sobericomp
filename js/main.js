@@ -226,9 +226,7 @@ function animate() {
     interaction.render();
 }
 
-    renderer.render(scene, camera);
-}
-
+  
 renderer.setAnimationLoop(animate);
 
 console.log("СобериКомп v0.1 загружен");

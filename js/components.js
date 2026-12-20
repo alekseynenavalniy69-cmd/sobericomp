@@ -290,7 +290,46 @@ function createMotherboard() {
 
     return group;
 }
+// ==============================
+// ТВЕРДОТЕЛЬНЫЙ НАКОПИТЕЛЬ SSD
+// ==============================
 
+function createSSD() {
+
+    const group = new THREE.Group();
+
+    // Основная плата SSD
+
+    addBox(
+        group,
+        0.72, 0.2, 0.03,
+        0, 0, 0,
+        0x145a4b
+    );
+
+    // Микросхемы памяти
+
+    for (const x of [-0.2, 0, 0.2]) {
+
+        addBox(
+            group,
+            0.15, 0.14, 0.025,
+            x, 0, 0.02,
+            0x161c27
+        );
+    }
+
+    // Контакты подключения
+
+    addBox(
+        group,
+        0.055, 0.17, 0.035,
+        0.36, 0, 0,
+        0xeac15c
+    );
+
+    return group;
+}
 function createPSU() {
 
     const group = new THREE.Group();

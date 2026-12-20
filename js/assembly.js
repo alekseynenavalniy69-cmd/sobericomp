@@ -279,16 +279,15 @@ export function createAssembly(
         if (phase === "power") {
 
             title = "Подключение питания";
-
-            task =
-                "Наведитесь на монитор и нажмите F.";
+                        task =
+    "Нажмите F для подключения кабелей питания.";
 
         } else if (phase === "startup") {
 
             title = "Запуск компьютера";
 
             task =
-                "Наведитесь на монитор и нажмите F для запуска.";
+                 "Нажмите F для запуска компьютера.";
 
         } else {
 
@@ -930,54 +929,101 @@ document
 
     function grabPart() {
 
-        if (holding || !currentPart) return;
+    if (holding || !currentPart) return;
 
-        const step = getStep();
+    const step = getStep();
 
-        holding = true;
+    holding = true;
 
-        camera.add(currentPart);
+    // Предмет остаётся в основной сцене,
+    // а не прикрепляется к камере.
 
-        currentPart.position.set(
-            0.23,
-            -0.15,
-            -0.5
-        );
+    scene.add(currentPart);
 
-        currentPart.rotation.set(
-            -0.35,
-            -0.35,
-            0.1
-        );
+    // Оставляем изначальные размеры
+    // и ориентацию комплектующего.
 
-        currentPart.scale.setScalar(
-            step.handScale
-        );
+    currentPart.rotation.set(
+        -Math.PI / 2,
+        0,
+        0
+    );
 
-        // При поднятии материнской платы
-        // появляется открытый корпус.
+    if (step.id === "motherboard") {
 
-        if (step.id === "motherboard") {
+        currentPart.scale.setScalar(1);
 
-            if (!computerCase) {
+        if (!computerCase) {
 
-                createOpenCase();
-            }
-
-            computerCase.visible = true;
+            createOpenCase();
         }
 
-        workstation.showTask(
-            step.title,
-            step.description,
-            "Наведитесь на место установки и нажмите F"
+        computerCase.visible = true;
+
+    } else {
+
+        currentPart.scale.setScalar(
+            step.tableScale
         );
-
-        updatePanel();
-
-        hideAction();
     }
 
+    renderer.domElement.style.cursor =
+        "grabbing";
+
+    workstation.showTask(
+        step.title,
+        step.description,
+        "Выберите место установки"
+    );
+
+    updatePanel();
+
+    hideAction();
+}
+    // ==========================================
+// ПЕРЕМЕЩЕНИЕ ПРЕДМЕТА ЗА КУРСОРОМ
+// ==========================================
+
+function updateHeldPart() {
+
+    if (!holding || !currentPart) return;
+
+    if (!assemblyCamera.isActive()) return;
+
+    const point =
+        assemblyCamera.getPointerWorldPosition();
+
+    if (!point) return;
+
+    // Деталь немного смещается относительно
+    // курсора, чтобы не перекрывать разъём.
+
+    const offset = getStep().id === "motherboard"
+        ? 0.38
+        : 0.12;
+
+    const x = THREE.MathUtils.clamp(
+        point.x + offset,
+        -1.25,
+        1.25
+    );
+
+    const z = THREE.MathUtils.clamp(
+        point.z + offset,
+        -0.60,
+        0.65
+    );
+
+    // Высота над столом
+
+    const y = 1.48;
+
+    currentPart.position.set(
+        x,
+        y,
+        z
+    );
+}
 
     // ==========================================
     // УСТАНОВКА КОМПЛЕКТУЮЩИХ
@@ -1278,7 +1324,7 @@ document
         if (phase !== "parts") {
 
             notify(
-                "Наведитесь на монитор рабочего стола и нажмите F.",
+                "Нажмите F для выполнения текущего действия.",
                 "hint"
             );
 
@@ -1590,128 +1636,59 @@ document
         location.textContent =
             "Сборка завершена";
     }
+// ==========================================
+// УПРАВЛЕНИЕ МЫШЬЮ
+// ==========================================
 
+renderer.domElement.addEventListener(
+    "mousedown",
+    event => {
 
-    // ==========================================
-    // КЛАВИАТУРА
-    // ==========================================
+        if (!active || completed) return;
 
-    window.addEventListener("keydown", event => {
+        if (!assemblyCamera.isActive()) return;
 
-        if (event.repeat) return;
-
-        if (!desktop.controls.isLocked) return;
+        if (desktop.isPaused()) return;
 
         if (renderer.xr.isPresenting) return;
 
-        if (interaction.isInspecting()) return;
+        assemblyCamera.updatePointer(event);
 
+        // Правая кнопка — вернуть предмет
 
-        // Итоговый экран
+        if (event.button === 2) {
 
-        if (completed) {
+            if (holding && currentPart) {
 
-            if (event.code === "KeyR") {
+                clearHint();
 
-                window.location.reload();
-            }
+                placePartOnTable();
 
-            if (event.code === "Enter") {
+                renderer.domElement.style.cursor =
+                    "default";
 
-                resultPanel.style.display = "none";
+                updatePanel();
 
-                help.textContent =
-                    "WASD — осмотр | R — пройти заново";
-            }
+                const step = getStep();
 
-            return;
-        }
-
-
-        // Подсказка
-
-        if (event.code === "KeyH") {
-
-            showHint();
-
-            return;
-        }
-
-
-        // Возврат предмета
-
-        if (
-            event.code === "KeyQ" &&
-            holding &&
-            phase === "parts"
-        ) {
-
-            clearHint();
-
-            placePartOnTable();
-
-            updatePanel();
-
-            const step = getStep();
-
-            workstation.showTask(
-                step.title,
-                step.task,
-                "Возьмите комплектующее"
-            );
-
-            return;
-        }
-
-
-        // Взаимодействие
-
-        if (event.code !== "KeyF") return;
-
-
-        // Запуск сборки
-
-        if (!active) {
-
-            if (
-                interaction.isCompleted() &&
-                lookingAtMonitor()
-            ) {
-
-                startAssembly();
+                workstation.showTask(
+                    step.title,
+                    step.task,
+                    "Возьмите комплектующее"
+                );
             }
 
             return;
         }
 
+        // Только левая кнопка мыши
 
-        // Подключение питания
+        if (event.button !== 0) return;
 
-        if (phase === "power") {
+        if (phase !== "parts") return;
 
-            if (lookingAtMonitor()) {
-
-                connectPower();
-            }
-
-            return;
-        }
-
-
-        // Запуск ПК
-
-        if (phase === "startup") {
-
-            if (lookingAtMonitor()) {
-
-                powerOn();
-            }
-
-            return;
-        }
-
-
-        // Захват детали
+        // Если ничего не держим,
+        // пробуем взять комплектующее.
 
         if (!holding) {
 
@@ -1723,11 +1700,201 @@ document
             return;
         }
 
-
-        // Установка детали
+        // Если предмет уже в руках,
+        // пробуем установить его.
 
         tryInstall();
-    });
+
+        if (!holding) {
+
+            renderer.domElement.style.cursor =
+                "default";
+        }
+    }
+);
+
+// Отключаем контекстное меню браузера
+// во время сборки
+
+renderer.domElement.addEventListener(
+    "contextmenu",
+    event => {
+
+        if (assemblyCamera.isActive()) {
+
+            event.preventDefault();
+        }
+    }
+);
+
+    // ==========================================
+// КЛАВИАТУРА
+// ==========================================
+
+window.addEventListener("keydown", event => {
+
+    if (event.repeat) return;
+
+    if (renderer.xr.isPresenting) return;
+
+    if (desktop.isPaused()) return;
+
+    if (interaction.isInspecting()) return;
+
+    // В шоуруме требуется захват курсора.
+
+    if (!active && !desktop.controls.isLocked) {
+
+        return;
+    }
+
+    // ======================================
+    // ЗАВЕРШЕНИЕ ИГРЫ
+    // ======================================
+
+    if (completed) {
+
+        if (event.code === "KeyR") {
+
+            window.location.reload();
+        }
+
+        if (
+            event.code === "Enter" &&
+            assemblyCamera.isActive()
+        ) {
+
+            resultPanel.style.display = "none";
+
+            assemblyCamera.disable();
+
+            document
+                .getElementById("crosshair")
+                .classList.remove("hidden");
+
+            camera.position.set(
+                0,
+                CONFIG_PLAYER_HEIGHT(),
+                1.65
+            );
+
+            camera.lookAt(
+                0,
+                1,
+                0.1
+            );
+
+            desktop.exitAssembly();
+
+            help.textContent =
+                "WASD — осмотр | R — пройти заново";
+        }
+
+        return;
+    }
+
+    // ======================================
+    // НАЧАЛО СБОРКИ
+    // ======================================
+
+    if (!active) {
+
+        if (
+            event.code === "KeyF" &&
+            interaction.isCompleted() &&
+            lookingAtMonitor()
+        ) {
+
+            startAssembly();
+        }
+
+        return;
+    }
+
+    // ======================================
+    // ПОДСКАЗКА
+    // ======================================
+
+    if (event.code === "KeyH") {
+
+        showHint();
+
+        return;
+    }
+
+    // ======================================
+    // СБРОС МАСШТАБА
+    // ======================================
+
+    if (event.code === "KeyR") {
+
+        assemblyCamera.resetZoom();
+
+        return;
+    }
+
+    // ======================================
+    // ВОЗВРАТ ПРЕДМЕТА
+    // ======================================
+
+    if (
+        event.code === "KeyQ" &&
+        holding &&
+        phase === "parts"
+    ) {
+
+        clearHint();
+
+        placePartOnTable();
+
+        renderer.domElement.style.cursor =
+            "default";
+
+        updatePanel();
+
+        const step = getStep();
+
+        workstation.showTask(
+            step.title,
+            step.task,
+            "Возьмите комплектующее"
+        );
+
+        return;
+    }
+
+    // ======================================
+    // ПОДКЛЮЧЕНИЕ ПИТАНИЯ
+    // ======================================
+
+    if (event.code !== "KeyF") return;
+
+    if (phase === "power") {
+
+        connectPower();
+
+        return;
+    }
+
+    // ======================================
+    // ЗАПУСК КОМПЬЮТЕРА
+    // ======================================
+
+    if (phase === "startup") {
+
+        powerOn();
+
+        return;
+    }
+});
+
+// Высота игрока при возвращении
+// к обычной камере.
+
+function CONFIG_PLAYER_HEIGHT() {
+
+    return 1.65;
+}
 
 
     // ==========================================
@@ -1752,120 +1919,128 @@ document
     // ОБНОВЛЕНИЕ КАЖДЫЙ КАДР
     // ==========================================
 
-    function update() {
+function update() {
 
-        if (
-            renderer.xr.isPresenting ||
-            !desktop.controls.isLocked ||
-            interaction.isInspecting() ||
-            completed
-        ) {
+    if (
+        renderer.xr.isPresenting ||
+        desktop.isPaused() ||
+        interaction.isInspecting() ||
+        completed
+    ) {
+
+        hideAction();
+
+        return;
+    }
+
+    // ======================================
+    // ОБЫЧНЫЙ ШОУРУМ
+    // ======================================
+
+    if (!active) {
+
+        if (!desktop.controls.isLocked) {
 
             hideAction();
 
             return;
         }
 
-
-        // Шоурум
-
-        if (!active) {
-
-            if (
-                interaction.isCompleted() &&
-                lookingAtMonitor()
-            ) {
-
-                showAction(
-                    "[ F ] Начать сборку компьютера"
-                );
-
-            } else {
-
-                hideAction();
-            }
-
-            return;
-        }
-
-
-        // Подключение питания
-
-        if (phase === "power") {
-
-            if (lookingAtMonitor()) {
-
-                showAction(
-                    "[ F ] Подключить питание"
-                );
-
-            } else {
-
-                hideAction();
-            }
-
-            return;
-        }
-
-
-        // Запуск компьютера
-
-        if (phase === "startup") {
-
-            if (lookingAtMonitor()) {
-
-                showAction(
-                    "[ F ] Запустить компьютер"
-                );
-
-            } else {
-
-                hideAction();
-            }
-
-            return;
-        }
-
-
-        const step = getStep();
-
-        if (!step) return;
-
-
-        // Наведение на деталь
-
-        if (!holding) {
-
-            if (lookingAtPart()) {
-
-                showAction(
-                    `[ F ] Взять: ${step.title}`
-                );
-
-            } else {
-
-                hideAction();
-            }
-
-            return;
-        }
-
-
-        // Наведение на место установки
-
-        const target = getTarget();
-
-        if (target) {
+        if (
+            interaction.isCompleted() &&
+            lookingAtMonitor()
+        ) {
 
             showAction(
-                `[ F ] Установить: ${step.title}`
+                "[ F ] Начать сборку компьютера"
             );
 
         } else {
 
             hideAction();
         }
+
+        return;
     }
+
+    // ======================================
+    // ПОДКЛЮЧЕНИЕ ПИТАНИЯ
+    // ======================================
+
+    if (phase === "power") {
+
+        showAction(
+            "[ F ] Подключить питание"
+        );
+
+        return;
+    }
+
+    // ======================================
+    // ЗАПУСК КОМПЬЮТЕРА
+    // ======================================
+
+    if (phase === "startup") {
+
+        showAction(
+            "[ F ] Запустить компьютер"
+        );
+
+        return;
+    }
+
+    const step = getStep();
+
+    if (!step) return;
+
+    // ======================================
+    // ПЕРЕМЕЩЕНИЕ ДЕТАЛИ
+    // ======================================
+
+    if (holding) {
+
+        updateHeldPart();
+
+        renderer.domElement.style.cursor =
+            "grabbing";
+
+        const target = getTarget();
+
+        if (target) {
+
+            showAction(
+                `[ ЛКМ ] Установить: ${step.title}`
+            );
+
+        } else {
+
+            hideAction();
+        }
+
+        return;
+    }
+
+    // ======================================
+    // НАВЕДЕНИЕ НА КОМПЛЕКТУЮЩЕЕ
+    // ======================================
+
+    if (lookingAtPart()) {
+
+        renderer.domElement.style.cursor =
+            "grab";
+
+        showAction(
+            `[ ЛКМ ] Взять: ${step.title}`
+        );
+
+    } else {
+
+        renderer.domElement.style.cursor =
+            "default";
+
+        hideAction();
+    }
+}
 
 
     // ==========================================

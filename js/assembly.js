@@ -4,6 +4,12 @@ import {
     createAssemblyComponent
 } from "./components.js";
 
+import {
+    ASSEMBLY_STEPS,
+    SLOT_INFO
+} from "./assemblyData.js";
+
+
 export function createAssembly(
     scene,
     camera,
@@ -13,33 +19,43 @@ export function createAssembly(
     workstation
 ) {
 
-    // ==============================
-    // СОСТОЯНИЕ
-    // ==============================
+    // ==========================================
+    // СОСТОЯНИЕ ИГРЫ
+    // ==========================================
 
     let active = false;
 
     let completed = false;
 
-    let holdingCPU = false;
+    let holding = false;
+
+    let currentIndex = 0;
+
+    let phase = "parts";
 
     let errors = 0;
 
     let hints = 0;
 
+    let startTime = 0;
+
+    let finishTime = 0;
+
+    let currentPart = null;
+
     let motherboard = null;
 
-    let cpu = null;
+    let computerCase = null;
 
-    let socket = null;
+    let flashTimer = null;
 
-    let hintTimer = null;
+    let notificationTimer = null;
 
-    let messageTimer = null;
+    let powerLight = null;
 
-    // ==============================
-    // RAYCASTER
-    // ==============================
+    const installed = new Map();
+
+    const targets = [];
 
     const raycaster = new THREE.Raycaster();
 
@@ -47,9 +63,10 @@ export function createAssembly(
 
     raycaster.far = 3;
 
-    // ==============================
+
+    // ==========================================
     // ИНТЕРФЕЙС
-    // ==============================
+    // ==========================================
 
     const hud = document.getElementById("hud");
 
@@ -57,40 +74,53 @@ export function createAssembly(
         "normal-controls"
     );
 
-    const panel = document.createElement("div");
+    const location = document.getElementById(
+        "location-text"
+    );
 
-    panel.style.cssText = `
+    const showroomProgress = document.getElementById(
+        "progress-panel"
+    );
+
+
+    function createUI(style) {
+
+        const element = document.createElement("div");
+
+        element.style.cssText = style;
+
+        hud.appendChild(element);
+
+        return element;
+    }
+
+
+    const panel = createUI(`
         position: absolute;
-
-        top: 100px;
+        top: 95px;
         left: 30px;
 
-        max-width: 360px;
+        width: min(330px, 30vw);
 
-        padding: 18px;
+        padding: 20px;
 
-        background: rgba(8, 18, 32, 0.92);
-
+        border-radius: 10px;
+        border: 1px solid #34536c;
         border-left: 3px solid #00d9ff;
-        border-radius: 8px;
 
-        color: #ffffff;
+        color: white;
+        background: rgba(8,18,32,0.94);
 
         font-size: 15px;
         line-height: 1.6;
 
         display: none;
-
         pointer-events: none;
-    `;
+    `);
 
-    hud.appendChild(panel);
 
-    const action = document.createElement("div");
-
-    action.style.cssText = `
+    const action = createUI(`
         position: absolute;
-
         bottom: 90px;
         left: 50%;
 
@@ -98,49 +128,77 @@ export function createAssembly(
 
         padding: 14px 24px;
 
-        border: 1px solid #00d9ff66;
         border-radius: 10px;
+        border: 1px solid #00d9ff77;
 
-        background: rgba(8, 18, 32, 0.92);
+        background: rgba(8,18,32,0.94);
 
-        color: #ffffff;
+        color: white;
 
         font-size: 16px;
 
         display: none;
 
         pointer-events: none;
-    `;
+    `);
 
-    hud.appendChild(action);
 
-    const feedback = document.createElement("div");
-
-    feedback.style.cssText = `
+    const feedback = createUI(`
         position: absolute;
-
-        top: 100px;
-        left: 50%;
+        top: 90px;
+        left: 55%;
 
         transform: translateX(-50%);
 
-        max-width: 500px;
+        max-width: 450px;
 
-        padding: 16px 25px;
+        padding: 16px 24px;
 
         border-radius: 10px;
 
-        background: rgba(8, 18, 32, 0.95);
+        background: rgba(8,18,32,0.96);
 
         font-size: 16px;
+        line-height: 1.5;
+
         text-align: center;
 
         display: none;
 
         pointer-events: none;
-    `;
+    `);
 
-    hud.appendChild(feedback);
+
+    const resultPanel = createUI(`
+        position: absolute;
+        left: 50%;
+        top: 50%;
+
+        transform: translate(-50%,-50%);
+
+        width: min(500px,90vw);
+
+        padding: 35px;
+
+        border-radius: 18px;
+
+        border: 1px solid #39e58c88;
+
+        background: rgba(8,18,32,0.98);
+
+        box-shadow: 0 0 50px #39e58c22;
+
+        text-align: center;
+
+        display: none;
+
+        pointer-events: none;
+    `);
+
+
+    // ==========================================
+    // УВЕДОМЛЕНИЯ
+    // ==========================================
 
     function showAction(text) {
 
@@ -149,166 +207,458 @@ export function createAssembly(
         action.textContent = text;
     }
 
+
     function hideAction() {
 
         action.style.display = "none";
     }
 
-    function showFeedback(text, success = false) {
 
-        clearTimeout(messageTimer);
+    function notify(text, type = "info") {
+
+        clearTimeout(notificationTimer);
+
+        const colors = {
+
+            success: "#39e58c",
+
+            error: "#ff6969",
+
+            info: "#00d9ff",
+
+            hint: "#ffc857"
+        };
+
+        const color = colors[type];
 
         feedback.style.display = "block";
 
+        feedback.style.color = color;
+
+        feedback.style.border =
+            `1px solid ${color}`;
+
         feedback.textContent = text;
 
-        feedback.style.color = success
-            ? "#39e58c"
-            : "#ff7777";
-
-        feedback.style.border = success
-            ? "1px solid #39e58c"
-            : "1px solid #ff7777";
-
-        messageTimer = setTimeout(() => {
+        notificationTimer = setTimeout(() => {
 
             feedback.style.display = "none";
 
         }, 3500);
     }
 
+
+    // ==========================================
+    // ТЕКУЩЕЕ ЗАДАНИЕ
+    // ==========================================
+
+    function getStep() {
+
+        return ASSEMBLY_STEPS[currentIndex];
+    }
+
+
     function updatePanel() {
 
-        panel.style.display = "block";
+        if (!active || completed) {
+
+            panel.style.display = "none";
+
+            return;
+        }
+
+        const step = getStep();
+
+        const total = ASSEMBLY_STEPS.length;
+
+        let title;
 
         let task;
 
-        if (completed) {
+        if (phase === "power") {
 
-            task = "Процессор установлен";
+            title = "Подключение питания";
 
-        } else if (holdingCPU) {
+            task =
+                "Наведитесь на монитор и нажмите F.";
 
-            task = "Установите CPU в правильный разъём";
+        } else if (phase === "startup") {
+
+            title = "Запуск компьютера";
+
+            task =
+                "Наведитесь на монитор и нажмите F для запуска.";
 
         } else {
 
-            task = "Возьмите процессор со стола";
+            title = step.title;
+
+            task = holding
+                ? step.description
+                : `Возьмите: ${step.title}`;
         }
 
+        const progress =
+            installed.size / total * 100;
+
+        panel.style.display = "block";
+
         panel.innerHTML = `
+
             <div style="
-                color: #00d9ff;
-                font-weight: bold;
-                margin-bottom: 10px;
+                color:#00d9ff;
+                font-size:12px;
+                letter-spacing:2px;
+                margin-bottom:8px;
             ">
-                СБОРКА ПК — ЭТАП 01
+                СБОРКА КОМПЬЮТЕРА
             </div>
 
-            <div>${task}</div>
+            <div style="
+                font-weight:bold;
+                font-size:21px;
+                margin-bottom:10px;
+            ">
+                ${title}
+            </div>
 
             <div style="
-                margin-top: 12px;
-                color: #9cb3cb;
+                color:#cfdeee;
+                margin-bottom:16px;
             ">
-                Ошибки: ${errors}
+                ${task}
+            </div>
+
+            <div style="
+                background:#263a51;
+                height:6px;
+                border-radius:5px;
+                overflow:hidden;
+            ">
+
+                <div style="
+                    background:#00d9ff;
+                    width:${progress}%;
+                    height:100%;
+                "></div>
+
+            </div>
+
+            <div style="
+                color:#9cb3cb;
+                margin-top:12px;
+            ">
+                Установлено: ${installed.size}/${total}
                 <br>
-                Подсказки: ${hints}
+                Ошибок: ${errors}
+                <br>
+                Подсказок: ${hints}
             </div>
         `;
     }
 
-    // ==============================
-    // ПОЛОЖЕНИЕ ПРОЦЕССОРА НА СТОЛЕ
-    // ==============================
 
-    function placeCPUOnTable() {
+    // ==========================================
+    // ВСПОМОГАТЕЛЬНАЯ ГЕОМЕТРИЯ
+    // ==========================================
 
-        scene.add(cpu);
+    function makeBox(
+        parent,
+        width,
+        height,
+        depth,
+        x,
+        y,
+        z,
+        color
+    ) {
 
-        cpu.position.set(
-            0.55,
-            0.94,
-            0.25
+        const mesh = new THREE.Mesh(
+
+            new THREE.BoxGeometry(
+                width,
+                height,
+                depth
+            ),
+
+            new THREE.MeshStandardMaterial({
+
+                color,
+
+                roughness: 0.65,
+
+                metalness: 0.25
+            })
         );
 
-        cpu.rotation.set(
-            -Math.PI / 2,
-            0,
-            0
-        );
+        mesh.position.set(x, y, z);
 
-        cpu.scale.setScalar(0.36);
+        parent.add(mesh);
 
-        holdingCPU = false;
+        return mesh;
     }
 
-    // ==============================
-    // НАЧАЛО СБОРКИ
-    // ==============================
 
-    function startAssembly() {
+    // ==========================================
+    // НЕВИДИМЫЕ ОБЛАСТИ УСТАНОВКИ
+    // ==========================================
 
-        if (active) return;
+    function createTarget(
+        parent,
+        id,
+        position,
+        size
+    ) {
 
-        active = true;
+        const material = new THREE.MeshBasicMaterial({
 
-        // Материнская плата
+            color: 0x00ff88,
 
-        motherboard = createAssemblyComponent(
-            "motherboard"
+            transparent: true,
+
+            opacity: 0,
+
+            depthWrite: false,
+
+            side: THREE.DoubleSide
+        });
+
+        const mesh = new THREE.Mesh(
+
+            new THREE.BoxGeometry(...size),
+
+            material
         );
 
-        motherboard.position.set(
-            -0.22,
+        mesh.position.set(...position);
+
+        mesh.userData.targetId = id;
+
+        mesh.userData.enabled = true;
+
+        mesh.userData.occupied = false;
+
+        parent.add(mesh);
+
+        targets.push(mesh);
+
+        return mesh;
+    }
+
+
+    // ==========================================
+    // РАЗЪЁМЫ МАТЕРИНСКОЙ ПЛАТЫ
+    // ==========================================
+
+    function createBoardTargets() {
+
+        // Общая область платы
+
+        createTarget(
+            motherboard,
+            "board",
+            [0, 0, 0.018],
+            [0.65, 0.73, 0.01]
+        );
+
+        // Сокет CPU
+
+        createTarget(
+            motherboard,
+            "cpu",
+            [-0.05, 0.12, 0.065],
+            [0.21, 0.21, 0.045]
+        );
+
+        // Слоты оперативной памяти
+
+        createTarget(
+            motherboard,
+            "ram",
+            [0.19, 0.115, 0.075],
+            [0.17, 0.38, 0.045]
+        );
+
+        // SSD M.2
+
+        createTarget(
+            motherboard,
+            "ssd",
+            [-0.07, -0.035, 0.065],
+            [0.21, 0.055, 0.04]
+        );
+
+        // Основной PCI Express
+
+        createTarget(
+            motherboard,
+            "gpu",
+            [-0.03, -0.09, 0.08],
+            [0.44, 0.05, 0.04]
+        );
+
+        // Дополнительные PCI Express
+
+        createTarget(
+            motherboard,
+            "secondaryPcie",
+            [-0.03, -0.20, 0.08],
+            [0.44, 0.12, 0.04]
+        );
+
+        // Место крепления кулера.
+        // Активируется после установки CPU.
+
+        const coolerTarget = createTarget(
+            motherboard,
+            "cooler",
+            [-0.05, 0.12, 0.115],
+            [0.22, 0.22, 0.05]
+        );
+
+        coolerTarget.userData.enabled = false;
+    }
+
+
+    // ==========================================
+    // СОЗДАНИЕ ОТКРЫТОГО КОРПУСА
+    // ==========================================
+
+    function createOpenCase() {
+
+        computerCase = new THREE.Group();
+
+        scene.add(computerCase);
+
+        computerCase.position.set(
+            -0.32,
             0.94,
-            0.2
+            0.13
         );
 
-        motherboard.rotation.x =
+        computerCase.rotation.x =
             -Math.PI / 2;
 
-        motherboard.scale.setScalar(1.18);
+        // Основание
 
-        scene.add(motherboard);
-
-        socket = motherboard.getObjectByName(
-            "cpu-socket"
+        makeBox(
+            computerCase,
+            1.38, 1.18, 0.045,
+            0, 0, 0,
+            0x263342
         );
 
-        // Процессор
+        // Левая и правая стенки
 
-        cpu = createAssemblyComponent("cpu");
+        for (const x of [-0.68, 0.68]) {
 
-        placeCPUOnTable();
+            makeBox(
+                computerCase,
+                0.035, 1.18, 0.20,
+                x, 0, 0.10,
+                0x40556e
+            );
+        }
 
-        workstation.showTask(
-            "ЭТАП 1 — ПРОЦЕССОР",
-            "Возьмите процессор со стола",
-            "и установите его в подходящий разъём"
+        // Передняя и задняя стенки
+
+        for (const y of [-0.58, 0.58]) {
+
+            makeBox(
+                computerCase,
+                1.38, 0.035, 0.13,
+                0, y, 0.065,
+                0x40556e
+            );
+        }
+
+        // Монтажная область платы
+
+        makeBox(
+            computerCase,
+            0.74, 0.82, 0.02,
+            -0.23, 0.11, 0.032,
+            0x3b4b5d
         );
 
-        help.textContent =
-            "F — взаимодействие | Q — положить | H — подсказка";
+        // Стойки материнской платы
 
-        updatePanel();
+        for (const x of [-0.52, 0.06]) {
 
-        hideAction();
+            for (const y of [-0.21, 0.43]) {
 
-        console.log("✅ Сборка начата");
+                makeBox(
+                    computerCase,
+                    0.03, 0.03, 0.04,
+                    x, y, 0.052,
+                    0xc7a04a
+                );
+            }
+        }
+
+        // Отсек блока питания
+
+        makeBox(
+            computerCase,
+            0.43, 0.40, 0.035,
+            0.39, -0.29, 0.04,
+            0x172230
+        );
+
+        // Световой индикатор
+
+        powerLight = makeBox(
+            computerCase,
+            0.22, 0.025, 0.025,
+            0.39, 0.53, 0.13,
+            0x667788
+        );
+
+        // Область корпуса
+
+        createTarget(
+            computerCase,
+            "case",
+            [0, 0, 0.025],
+            [1.35, 1.15, 0.01]
+        );
+
+        // Область материнской платы
+
+        createTarget(
+            computerCase,
+            "motherboard",
+            [-0.23, 0.11, 0.07],
+            [0.74, 0.82, 0.055]
+        );
+
+        // Область блока питания
+
+        createTarget(
+            computerCase,
+            "psu",
+            [0.39, -0.29, 0.085],
+            [0.43, 0.40, 0.055]
+        );
     }
 
-    // ==============================
-    // ПРОВЕРКА НАВЕДЕНИЯ
-    // ==============================
 
-    function getHit(objects) {
+    // ==========================================
+    // ОПРЕДЕЛЕНИЕ НАВЕДЕНИЯ
+    // ==========================================
+
+    function getHit(objects, recursive = true) {
+
+        if (!objects.length) return null;
 
         camera.updateMatrixWorld();
 
         objects.forEach(object => {
 
-            object.updateWorldMatrix(true, true);
+            object.updateWorldMatrix(
+                true,
+                recursive
+            );
         });
 
         raycaster.setFromCamera(
@@ -318,185 +668,607 @@ export function createAssembly(
 
         const hits = raycaster.intersectObjects(
             objects,
-            true
+            recursive
         );
 
-        return hits.length > 0
-            ? hits[0]
+        return hits[0] || null;
+    }
+
+
+    function getTarget() {
+
+        const available = targets.filter(target => {
+
+            if (!target.userData.enabled) {
+
+                return false;
+            }
+
+            // Не даём установить плату
+            // в саму себя, пока она в руках.
+
+            if (
+                holding &&
+                currentPart === motherboard &&
+                target.parent === motherboard
+            ) {
+
+                return false;
+            }
+
+            return true;
+        });
+
+        const hit = getHit(
+            available,
+            false
+        );
+
+        return hit
+            ? hit.object
             : null;
     }
 
-    // ==============================
-    // ЗАХВАТ ПРОЦЕССОРА
-    // ==============================
 
-    function grabCPU() {
+    function lookingAtMonitor() {
 
-        if (holdingCPU || completed) return;
-
-        holdingCPU = true;
-
-        camera.add(cpu);
-
-        // Положение в виртуальной руке
-
-        cpu.position.set(
-            0.22,
-            -0.14,
-            -0.48
+        return Boolean(
+            getHit([workstation.screen])
         );
-
-        cpu.rotation.set(
-            -0.3,
-            -0.4,
-            0.1
-        );
-
-        cpu.scale.setScalar(0.22);
-
-        workstation.showTask(
-            "ЭТАП 1 — ПРОЦЕССОР",
-            "Найдите процессорный сокет",
-            "и нажмите F для установки"
-        );
-
-        updatePanel();
     }
 
-    // ==============================
-    // УСТАНОВКА ПРОЦЕССОРА
-    // ==============================
 
-    function installCPU() {
+    function lookingAtPart() {
 
-        if (!holdingCPU || completed) return;
+        if (!currentPart || holding) {
 
-        clearTimeout(hintTimer);
+            return false;
+        }
 
-        socket.material.emissive.setHex(
-            0x000000
+        return Boolean(
+            getHit([currentPart])
+        );
+    }
+
+
+    // ==========================================
+    // ПОЛОЖЕНИЕ НА СТОЛЕ
+    // ==========================================
+
+    function placePartOnTable() {
+
+        const step = getStep();
+
+        if (!step || !currentPart) return;
+
+        scene.add(currentPart);
+
+        holding = false;
+
+        if (step.id === "motherboard") {
+
+            if (computerCase) {
+
+                computerCase.visible = false;
+            }
+
+            currentPart.position.set(
+                -0.32,
+                0.94,
+                0.2
+            );
+
+            currentPart.rotation.set(
+                -Math.PI / 2,
+                0,
+                0
+            );
+
+            currentPart.scale.setScalar(1);
+
+            return;
+        }
+
+        currentPart.scale.setScalar(
+            step.tableScale
         );
 
-        // Привязываем процессор
-        // непосредственно к сокету.
-
-        socket.add(cpu);
-
-        cpu.position.set(
+        currentPart.rotation.set(
+            -Math.PI / 2,
             0,
+            0
+        );
+
+        currentPart.position.set(
+            0.82,
             0,
-            0.038
+            0.25
         );
 
-        cpu.rotation.set(0, 0, 0);
+        // Автоматически ставим деталь
+        // на поверхность столешницы.
 
-        cpu.scale.setScalar(0.36);
+        currentPart.updateMatrixWorld(true);
 
-        cpu.userData.installed = true;
+        const bounds = new THREE.Box3()
+            .setFromObject(currentPart);
 
-        holdingCPU = false;
+        currentPart.position.y +=
+            0.925 - bounds.min.y;
+    }
 
-        completed = true;
 
-        workstation.showSuccess(
-            "Процессор установлен в сокет"
+    // ==========================================
+    // НАЧАЛО НОВОГО ЭТАПА
+    // ==========================================
+
+    function beginStep() {
+
+        clearHint();
+
+        holding = false;
+
+        const step = getStep();
+
+        if (!step) {
+
+            beginPowerPhase();
+
+            return;
+        }
+
+        if (step.id === "motherboard") {
+
+            currentPart = motherboard;
+
+        } else {
+
+            currentPart =
+                createAssemblyComponent(step.id);
+
+            placePartOnTable();
+        }
+
+        workstation.showTask(
+            `ЭТАП ${currentIndex + 1} — ${step.title}`,
+            step.task,
+            "Возьмите комплектующее"
         );
-
-        showFeedback(
-            "✓ Процессор установлен правильно!",
-            true
-        );
-
-        help.textContent =
-            "Первый этап сборки завершён";
 
         updatePanel();
 
         hideAction();
-
-        console.log("✅ CPU установлен");
     }
 
-    // ==============================
-    // ПРОВЕРКА ОШИБОК
-    // ==============================
 
-    function tryInstall(hit) {
+    // ==========================================
+    // НАЧАЛО СБОРКИ
+    // ==========================================
 
-        if (!hit) {
+    function startAssembly() {
 
-            showFeedback(
-                "Наведите прицел на материнскую плату"
+        if (active || completed) return;
+
+        active = true;
+
+        phase = "parts";
+
+        startTime = performance.now();
+
+        // Отключаем взаимодействия шоурума
+
+        interaction.setEnabled(false);
+
+        showroomProgress.classList.add("hidden");
+
+        location.textContent = "Сборка компьютера";
+
+        help.textContent =
+            "F — взять / установить | Q — вернуть | H — подсказка";
+
+        // Создаём плату
+
+        motherboard =
+            createAssemblyComponent("motherboard");
+
+        motherboard.position.set(
+            -0.32,
+            0.94,
+            0.2
+        );
+
+        motherboard.rotation.x =
+            -Math.PI / 2;
+
+        scene.add(motherboard);
+
+        createBoardTargets();
+
+        beginStep();
+
+        notify(
+            "Начинаем сборку компьютера!",
+            "success"
+        );
+
+        console.log("Сборка начата");
+    }
+
+
+    // ==========================================
+    // ЗАХВАТ ПРЕДМЕТА
+    // ==========================================
+
+    function grabPart() {
+
+        if (holding || !currentPart) return;
+
+        const step = getStep();
+
+        holding = true;
+
+        camera.add(currentPart);
+
+        currentPart.position.set(
+            0.23,
+            -0.15,
+            -0.5
+        );
+
+        currentPart.rotation.set(
+            -0.35,
+            -0.35,
+            0.1
+        );
+
+        currentPart.scale.setScalar(
+            step.handScale
+        );
+
+        // При поднятии материнской платы
+        // появляется открытый корпус.
+
+        if (step.id === "motherboard") {
+
+            if (!computerCase) {
+
+                createOpenCase();
+            }
+
+            computerCase.visible = true;
+        }
+
+        workstation.showTask(
+            step.title,
+            step.description,
+            "Наведитесь на место установки и нажмите F"
+        );
+
+        updatePanel();
+
+        hideAction();
+    }
+
+
+    // ==========================================
+    // УСТАНОВКА КОМПЛЕКТУЮЩИХ
+    // ==========================================
+
+    function attachPart(id, part) {
+
+        switch (id) {
+
+            // ПРОЦЕССОР
+
+            case "cpu": {
+
+                motherboard.add(part);
+
+                part.position.set(
+                    -0.05,
+                    0.12,
+                    0.074
+                );
+
+                part.rotation.set(0, 0, 0);
+
+                part.scale.setScalar(0.36);
+
+                const coolerTarget = targets.find(
+                    target =>
+                        target.userData.targetId === "cooler"
+                );
+
+                coolerTarget.userData.enabled = true;
+
+                break;
+            }
+
+            // ОПЕРАТИВНАЯ ПАМЯТЬ
+
+            case "ram": {
+
+                motherboard.add(part);
+
+                part.position.set(
+                    0.17,
+                    0.115,
+                    0.105
+                );
+
+                part.rotation.set(
+                    Math.PI / 2,
+                    0,
+                    Math.PI / 2,
+                    "ZXY"
+                );
+
+                part.scale.setScalar(0.42);
+
+                break;
+            }
+
+            // SSD
+
+            case "ssd": {
+
+                motherboard.add(part);
+
+                part.position.set(
+                    -0.07,
+                    -0.035,
+                    0.065
+                );
+
+                part.rotation.set(0, 0, 0);
+
+                part.scale.setScalar(0.27);
+
+                break;
+            }
+
+            // СИСТЕМА ОХЛАЖДЕНИЯ
+
+            case "cooler": {
+
+                motherboard.add(part);
+
+                part.position.set(
+                    -0.05,
+                    0.12,
+                    0.222
+                );
+
+                part.rotation.set(
+                    Math.PI / 2,
+                    0,
+                    0
+                );
+
+                part.scale.setScalar(0.42);
+
+                break;
+            }
+
+            // МАТЕРИНСКАЯ ПЛАТА
+
+            case "motherboard": {
+
+                computerCase.add(part);
+
+                part.position.set(
+                    -0.23,
+                    0.11,
+                    0.09
+                );
+
+                part.rotation.set(0, 0, 0);
+
+                part.scale.setScalar(1);
+
+                break;
+            }
+
+            // БЛОК ПИТАНИЯ
+
+            case "psu": {
+
+                computerCase.add(part);
+
+                part.position.set(
+                    0.39,
+                    -0.29,
+                    0.205
+                );
+
+                part.rotation.set(0, 0, 0);
+
+                part.scale.setScalar(0.60);
+
+                break;
+            }
+
+            // ВИДЕОКАРТА
+
+            case "gpu": {
+
+                motherboard.add(part);
+
+                part.position.set(
+                    0.02,
+                    -0.09,
+                    0.188
+                );
+
+                part.rotation.set(
+                    Math.PI / 2,
+                    0,
+                    0
+                );
+
+                part.scale.setScalar(0.58);
+
+                break;
+            }
+        }
+
+        part.userData.installed = true;
+    }
+
+
+    // ==========================================
+    // ПРОВЕРКА УСТАНОВКИ
+    // ==========================================
+
+    function tryInstall() {
+
+        if (!holding || !currentPart) return;
+
+        const step = getStep();
+
+        const target = getTarget();
+
+        if (!target) {
+
+            notify(
+                "Наведитесь на место установки.",
+                "info"
             );
 
             return;
         }
 
-        const target = hit.object;
+        const targetId = target.userData.targetId;
 
-        const slotType =
-            target.userData.slotType;
+        // Ошибка установки
 
-        if (slotType === "cpu") {
+        if (
+            targetId !== step.target ||
+            target.userData.occupied
+        ) {
 
-            installCPU();
+            errors++;
+
+            const message = target.userData.occupied
+                ? SLOT_INFO.occupied
+                : SLOT_INFO[targetId] ||
+                  "Неподходящий разъём.";
+
+            notify(message, "error");
+
+            workstation.showError(message);
+
+            flashTarget(
+                target,
+                0xff3333,
+                700
+            );
+
+            updatePanel();
 
             return;
         }
 
-        errors++;
+        // Успешная установка
 
-        let message;
+        clearHint();
 
-        switch (slotType) {
+        const part = currentPart;
 
-            case "ram":
+        attachPart(step.id, part);
 
-                message =
-                    "Это DIMM — разъём оперативной памяти.";
+        installed.set(
+            step.id,
+            part
+        );
 
-                break;
+        target.userData.occupied = true;
 
-            case "gpu":
+        holding = false;
 
-                message =
-                    "Это PCI Express — разъём видеокарты.";
+        currentPart = null;
 
-                break;
+        notify(
+            step.success,
+            "success"
+        );
 
-            case "ssd":
+        // После установки материнской платы
+        // её монтажная область больше не нужна.
 
-                message =
-                    "Это M.2 — разъём накопителя.";
+        if (step.id === "motherboard") {
 
-                break;
-
-            default:
-
-                message =
-                    "Здесь нет процессорного сокета.";
+            target.userData.enabled = false;
         }
 
-        workstation.showError(message);
+        currentIndex++;
 
-        showFeedback(message);
-
-        updatePanel();
+        beginStep();
     }
 
-    // ==============================
-    // ПОДСКАЗКА
-    // ==============================
+
+    // ==========================================
+    // ПОДСВЕТКА И ПОДСКАЗКИ
+    // ==========================================
+
+    function clearHint() {
+
+        clearTimeout(flashTimer);
+
+        targets.forEach(target => {
+
+            target.material.opacity = 0;
+        });
+    }
+
+
+    function flashTarget(
+        target,
+        color,
+        duration
+    ) {
+
+        clearHint();
+
+        target.material.color.setHex(color);
+
+        target.material.opacity = 0.65;
+
+        flashTimer = setTimeout(() => {
+
+            target.material.opacity = 0;
+
+        }, duration);
+    }
+
 
     function showHint() {
 
         if (!active || completed) return;
 
-        if (!holdingCPU) {
+        if (phase !== "parts") {
 
-            showFeedback(
-                "Процессор находится справа от платы.",
-                true
+            notify(
+                "Наведитесь на монитор рабочего стола и нажмите F.",
+                "hint"
+            );
+
+            return;
+        }
+
+        const step = getStep();
+
+        if (!holding) {
+
+            notify(
+
+                step.id === "motherboard"
+
+                    ? "Возьмите собранную материнскую плату."
+
+                    : "Нужное комплектующее находится справа на столе.",
+
+                "hint"
             );
 
             return;
@@ -504,49 +1276,296 @@ export function createAssembly(
 
         hints++;
 
-        updatePanel();
+        const target = targets.find(item =>
 
-        socket.material.emissive.setHex(
-            0x00ff66
+            item.userData.targetId === step.target &&
+            item.userData.enabled
         );
 
-        socket.material.emissiveIntensity = 1.2;
+        if (target) {
 
-        showFeedback(
-            "Процессорный сокет подсвечен зелёным.",
-            true
-        );
-
-        clearTimeout(hintTimer);
-
-        hintTimer = setTimeout(() => {
-
-            socket.material.emissive.setHex(
-                0x000000
+            flashTarget(
+                target,
+                0x00ff66,
+                5000
             );
-
-        }, 4000);
-    }
-
-    // ==============================
-    // ПРОВЕРКА ДОСТУПА К СТАНЦИИ
-    // ==============================
-
-    function canStart() {
-
-        if (!interaction.isCompleted()) {
-
-            return false;
         }
 
-        return Boolean(
-            getHit([workstation.screen])
+        notify(
+            step.hint,
+            "hint"
+        );
+
+        updatePanel();
+    }
+
+
+    // ==========================================
+    // ПОДКЛЮЧЕНИЕ ПИТАНИЯ
+    // ==========================================
+
+    function beginPowerPhase() {
+
+        phase = "power";
+
+        currentPart = null;
+
+        holding = false;
+
+        workstation.showTask(
+            "ПОДКЛЮЧЕНИЕ ПИТАНИЯ",
+            "Подключите необходимые кабели",
+            "[ F ] Автоматическое подключение"
+        );
+
+        help.textContent =
+            "F — подключить питание";
+
+        updatePanel();
+    }
+
+
+    function connectPower() {
+
+        phase = "startup";
+
+        workstation.showTask(
+            "ПИТАНИЕ ПОДКЛЮЧЕНО",
+            "24-pin ATX, CPU, GPU и CPU_FAN",
+            "[ F ] Запустить компьютер"
+        );
+
+        notify(
+            "Подключены питание платы, CPU, GPU и вентилятор кулера.",
+            "success"
+        );
+
+        help.textContent =
+            "F — запуск компьютера";
+
+        updatePanel();
+    }
+
+
+    // ==========================================
+    // ЗАПУСК КОМПЬЮТЕРА
+    // ==========================================
+
+    function powerOn() {
+
+        if (installed.size !== ASSEMBLY_STEPS.length) {
+
+            notify(
+                "Не все комплектующие установлены.",
+                "error"
+            );
+
+            return;
+        }
+
+        if (phase !== "startup") return;
+
+        completed = true;
+
+        phase = "completed";
+
+        finishTime = performance.now();
+
+        hideAction();
+
+        clearHint();
+
+        clearTimeout(notificationTimer);
+
+        feedback.style.display = "none";
+
+        panel.style.display = "none";
+
+        // Включение индикатора питания
+
+        if (powerLight) {
+
+            powerLight.material.color.setHex(
+                0x00ff88
+            );
+
+            powerLight.material.emissive.setHex(
+                0x00ff88
+            );
+
+            powerLight.material.emissiveIntensity = 2;
+        }
+
+        // Подсветка собранного компьютера
+
+        const rgbLight = new THREE.PointLight(
+            0x00ccff,
+            0.8,
+            1.5
+        );
+
+        rgbLight.position.set(
+            0,
+            0.1,
+            0.35
+        );
+
+        computerCase.add(rgbLight);
+
+        workstation.showSuccess(
+            "Компьютер успешно запущен"
+        );
+
+        showResults();
+    }
+
+
+    // ==========================================
+    // СИСТЕМА ОЦЕНКИ
+    // ==========================================
+
+    function getScore() {
+
+        return Math.max(
+            0,
+            100 - errors * 5 - hints * 5
         );
     }
 
-    // ==============================
-    // УПРАВЛЕНИЕ
-    // ==============================
+
+    function getRank(score) {
+
+        if (score >= 90) {
+
+            return "Эксперт";
+        }
+
+        if (score >= 75) {
+
+            return "Уверенный сборщик";
+        }
+
+        if (score >= 60) {
+
+            return "Начинающий сборщик";
+        }
+
+        return "Рекомендуется повторить обучение";
+    }
+
+
+    function getTime() {
+
+        const end = finishTime || performance.now();
+
+        const seconds = Math.floor(
+            (end - startTime) / 1000
+        );
+
+        const minutes = Math.floor(
+            seconds / 60
+        );
+
+        const remaining = seconds % 60;
+
+        return (
+            String(minutes).padStart(2, "0") +
+            ":" +
+            String(remaining).padStart(2, "0")
+        );
+    }
+
+
+    function showResults() {
+
+        const score = getScore();
+
+        const rank = getRank(score);
+
+        resultPanel.style.display = "block";
+
+        resultPanel.innerHTML = `
+
+            <div style="
+                color:#39e58c;
+                font-size:15px;
+                letter-spacing:3px;
+            ">
+                СБОРКА ЗАВЕРШЕНА
+            </div>
+
+            <h2 style="
+                color:white;
+                margin-top:15px;
+                font-size:27px;
+            ">
+                Компьютер запущен!
+            </h2>
+
+            <div style="
+                color:#00d9ff;
+                font-size:80px;
+                font-weight:bold;
+                margin-top:20px;
+            ">
+                ${score}
+            </div>
+
+            <div style="
+                color:#8aa5be;
+                margin-bottom:20px;
+            ">
+                ИЗ 100 БАЛЛОВ
+            </div>
+
+            <div style="
+                background:#14253a;
+                padding:20px;
+                border-radius:10px;
+                line-height:2;
+                font-size:16px;
+                color:#dce7f2;
+            ">
+                Установлено: ${installed.size}/7
+                <br>
+                Ошибки: ${errors}
+                <br>
+                Подсказки: ${hints}
+                <br>
+                Время сборки: ${getTime()}
+            </div>
+
+            <div style="
+                color:#39e58c;
+                margin-top:20px;
+                font-size:22px;
+                font-weight:bold;
+            ">
+                ${rank}
+            </div>
+
+            <div style="
+                color:#9cb3cb;
+                margin-top:25px;
+                font-size:14px;
+            ">
+                R — пройти заново
+                <br>
+                Enter — осмотреть собранный ПК
+            </div>
+        `;
+
+        help.textContent =
+            "R — повторить | Enter — закрыть результаты";
+
+        location.textContent =
+            "Сборка завершена";
+    }
+
+
+    // ==========================================
+    // КЛАВИАТУРА
+    // ==========================================
 
     window.addEventListener("keydown", event => {
 
@@ -558,6 +1577,28 @@ export function createAssembly(
 
         if (interaction.isInspecting()) return;
 
+
+        // Итоговый экран
+
+        if (completed) {
+
+            if (event.code === "KeyR") {
+
+                window.location.reload();
+            }
+
+            if (event.code === "Enter") {
+
+                resultPanel.style.display = "none";
+
+                help.textContent =
+                    "WASD — осмотр | R — пройти заново";
+            }
+
+            return;
+        }
+
+
         // Подсказка
 
         if (event.code === "KeyH") {
@@ -567,33 +1608,46 @@ export function createAssembly(
             return;
         }
 
-        // Вернуть предмет
+
+        // Возврат предмета
 
         if (
             event.code === "KeyQ" &&
-            holdingCPU
+            holding &&
+            phase === "parts"
         ) {
 
-            placeCPUOnTable();
+            clearHint();
+
+            placePartOnTable();
 
             updatePanel();
 
+            const step = getStep();
+
             workstation.showTask(
-                "ЭТАП 1 — ПРОЦЕССОР",
-                "Возьмите процессор со стола",
-                "и установите его в подходящий разъём"
+                step.title,
+                step.task,
+                "Возьмите комплектующее"
             );
 
             return;
         }
 
+
+        // Взаимодействие
+
         if (event.code !== "KeyF") return;
 
-        // Начало мини-игры
+
+        // Запуск сборки
 
         if (!active) {
 
-            if (canStart()) {
+            if (
+                interaction.isCompleted() &&
+                lookingAtMonitor()
+            ) {
 
                 startAssembly();
             }
@@ -601,71 +1655,81 @@ export function createAssembly(
             return;
         }
 
-        if (completed) return;
 
-        // Захват процессора
+        // Подключение питания
 
-        if (!holdingCPU) {
+        if (phase === "power") {
 
-            const hit = getHit([
-                cpu,
-                motherboard
-            ]);
+            if (lookingAtMonitor()) {
 
-            if (hit) {
-
-                let object = hit.object;
-
-                while (
-                    object &&
-                    object !== cpu
-                ) {
-
-                    object = object.parent;
-                }
-
-                if (object === cpu) {
-
-                    grabCPU();
-                }
+                connectPower();
             }
 
             return;
         }
 
-        // Попытка установки
 
-        const hit = getHit([motherboard]);
+        // Запуск ПК
 
-        tryInstall(hit);
+        if (phase === "startup") {
+
+            if (lookingAtMonitor()) {
+
+                powerOn();
+            }
+
+            return;
+        }
+
+
+        // Захват детали
+
+        if (!holding) {
+
+            if (lookingAtPart()) {
+
+                grabPart();
+            }
+
+            return;
+        }
+
+
+        // Установка детали
+
+        tryInstall();
     });
 
-    // При входе в VR возвращаем
-    // предмет из десктопной руки на стол.
+
+    // ==========================================
+    // ПЕРЕХОД В VR
+    // ==========================================
 
     renderer.xr.addEventListener(
         "sessionstart",
         () => {
 
-            if (holdingCPU) {
+            if (holding && currentPart) {
 
-                placeCPUOnTable();
+                placePartOnTable();
 
                 updatePanel();
             }
         }
     );
 
-    // ==============================
+
+    // ==========================================
     // ОБНОВЛЕНИЕ КАЖДЫЙ КАДР
-    // ==============================
+    // ==========================================
 
     function update() {
 
         if (
             renderer.xr.isPresenting ||
             !desktop.controls.isLocked ||
-            interaction.isInspecting()
+            interaction.isInspecting() ||
+            completed
         ) {
 
             hideAction();
@@ -673,12 +1737,18 @@ export function createAssembly(
             return;
         }
 
+
+        // Шоурум
+
         if (!active) {
 
-            if (canStart()) {
+            if (
+                interaction.isCompleted() &&
+                lookingAtMonitor()
+            ) {
 
                 showAction(
-                    "[ F ] Начать сборку ПК"
+                    "[ F ] Начать сборку компьютера"
                 );
 
             } else {
@@ -689,21 +1759,15 @@ export function createAssembly(
             return;
         }
 
-        if (completed) {
 
-            hideAction();
+        // Подключение питания
 
-            return;
-        }
+        if (phase === "power") {
 
-        if (!holdingCPU) {
-
-            const hit = getHit([cpu]);
-
-            if (hit) {
+            if (lookingAtMonitor()) {
 
                 showAction(
-                    "[ F ] Взять процессор"
+                    "[ F ] Подключить питание"
                 );
 
             } else {
@@ -714,12 +1778,58 @@ export function createAssembly(
             return;
         }
 
-        const hit = getHit([motherboard]);
 
-        if (hit) {
+        // Запуск компьютера
+
+        if (phase === "startup") {
+
+            if (lookingAtMonitor()) {
+
+                showAction(
+                    "[ F ] Запустить компьютер"
+                );
+
+            } else {
+
+                hideAction();
+            }
+
+            return;
+        }
+
+
+        const step = getStep();
+
+        if (!step) return;
+
+
+        // Наведение на деталь
+
+        if (!holding) {
+
+            if (lookingAtPart()) {
+
+                showAction(
+                    `[ F ] Взять: ${step.title}`
+                );
+
+            } else {
+
+                hideAction();
+            }
+
+            return;
+        }
+
+
+        // Наведение на место установки
+
+        const target = getTarget();
+
+        if (target) {
 
             showAction(
-                "[ F ] Установить процессор"
+                `[ F ] Установить: ${step.title}`
             );
 
         } else {
@@ -727,6 +1837,11 @@ export function createAssembly(
             hideAction();
         }
     }
+
+
+    // ==========================================
+    // ПУБЛИЧНЫЙ ИНТЕРФЕЙС
+    // ==========================================
 
     return {
 
@@ -752,6 +1867,21 @@ export function createAssembly(
         getHints() {
 
             return hints;
+        },
+
+        getScore() {
+
+            return getScore();
+        },
+
+        getInstalledCount() {
+
+            return installed.size;
+        },
+
+        getCurrentStep() {
+
+            return getStep();
         }
     };
 }

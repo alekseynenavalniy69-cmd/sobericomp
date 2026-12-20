@@ -185,6 +185,325 @@ span {
     box-shadow: 0 0 5px #000;
 }
 
+
+#progress-panel {
+    position: absolute;
+
+    top: 25px;
+    right: 30px;
+
+    width: 220px;
+
+    padding: 16px 20px;
+
+    border: 1px solid #344c65;
+    border-radius: 10px;
+
+    background: rgba(8, 18, 32, 0.88);
+
+    backdrop-filter: blur(10px);
+}
+
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+
+    margin-bottom: 12px;
+}
+
+.progress-track {
+    width: 100%;
+    height: 5px;
+
+    background: #263749;
+
+    border-radius: 5px;
+
+    overflow: hidden;
+}
+
+#progress-fill {
+    width: 0%;
+    height: 100%;
+
+    background: #00d9ff;
+
+    transition: width 0.4s ease;
+}
+
+
+
+#crosshair {
+    transition:
+        width 0.15s,
+        height 0.15s,
+        background 0.15s;
+}
+
+#crosshair.active {
+    width: 19px;
+    height: 19px;
+
+    background: transparent;
+
+    border: 2px solid #00d9ff;
+
+    box-shadow:
+        0 0 12px #00d9ff88,
+        inset 0 0 8px #00d9ff44;
+}
+
+
+
+#interaction-hint {
+    position: absolute;
+
+    top: 57%;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    padding: 15px 25px;
+
+    text-align: center;
+
+    border: 1px solid #00d9ff55;
+    border-radius: 10px;
+
+    background: rgba(8, 18, 32, 0.92);
+
+    backdrop-filter: blur(8px);
+}
+
+#interaction-name {
+    font-size: 18px;
+    font-weight: bold;
+
+    margin-bottom: 12px;
+}
+
+.interaction-action {
+    color: #b9cce0;
+
+    font-size: 14px;
+}
+
+kbd {
+    display: inline-block;
+
+    padding: 5px 10px;
+
+    margin-right: 5px;
+
+    border: 1px solid #00d9ff88;
+    border-radius: 5px;
+
+    background: #00d9ff16;
+    color: #00d9ff;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+
+#inspection-panel {
+    position: absolute;
+
+    top: 50%;
+    left: 3%;
+
+    transform: translateY(-50%);
+
+    width: min(350px, 31vw);
+    max-height: 72vh;
+
+    padding: 26px;
+
+    overflow-y: auto;
+
+    background: rgba(8, 18, 32, 0.94);
+
+    border: 1px solid #35516b;
+    border-left: 3px solid #00d9ff;
+    border-radius: 12px;
+
+    backdrop-filter: blur(12px);
+
+    box-shadow: 0 15px 50px #00000044;
+}
+
+.inspection-index {
+    font-size: 12px;
+    letter-spacing: 3px;
+
+    color: #829ab4;
+
+    margin-bottom: 12px;
+}
+
+#info-title {
+    color: white;
+
+    font-size: clamp(18px, 2vw, 28px);
+    line-height: 1.15;
+
+    margin-bottom: 8px;
+}
+
+#info-short {
+    color: #00d9ff;
+
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.info-divider {
+    height: 1px;
+
+    background: #2b4058;
+
+    margin: 20px 0;
+}
+
+.info-section {
+    margin-bottom: 18px;
+}
+
+.info-section h3,
+.info-fact h3 {
+    color: #00d9ff;
+
+    font-size: 11px;
+    letter-spacing: 1.5px;
+
+    margin-bottom: 7px;
+}
+
+.info-section p,
+.info-fact p {
+    color: #d0dce9;
+
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.info-fact {
+    padding: 14px;
+
+    background: #00d9ff0c;
+
+    border: 1px solid #00d9ff30;
+    border-radius: 8px;
+}
+
+#info-slot {
+    color: #8beaff;
+
+    font-weight: bold;
+}
+
+
+#inspection-controls {
+    position: absolute;
+
+    bottom: 30px;
+    left: 64%;
+
+    transform: translateX(-50%);
+
+    text-align: center;
+
+    white-space: nowrap;
+}
+
+.control-row {
+    display: flex;
+    justify-content: center;
+
+    gap: 20px;
+
+    padding: 15px 20px;
+
+    border-radius: 10px;
+
+    background: rgba(8, 18, 32, 0.9);
+
+    color: #d4e0ec;
+
+    font-size: 14px;
+}
+
+.return-action {
+    display: inline-block;
+
+    margin-top: 12px;
+    padding: 12px 22px;
+
+    border: 1px solid #00d9ff55;
+    border-radius: 8px;
+
+    background: rgba(8, 18, 32, 0.9);
+
+    font-size: 15px;
+}
+
+#notification {
+    position: absolute;
+
+    top: 90px;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    padding: 15px 25px;
+
+    border: 1px solid #39e58c66;
+    border-radius: 10px;
+
+    background: rgba(8, 35, 30, 0.95);
+
+    color: #61efa5;
+
+    font-size: 15px;
+    font-weight: bold;
+}
+
+@media (max-height: 750px) {
+
+    #inspection-panel {
+        padding: 16px;
+        max-height: 74vh;
+    }
+
+    .info-section {
+        margin-bottom: 10px;
+    }
+
+    .info-section p,
+    .info-fact p {
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .info-divider {
+        margin: 12px 0;
+    }
+
+    .info-fact {
+        padding: 10px;
+    }
+
+    #inspection-controls {
+        bottom: 15px;
+    }
+}
+
 .hidden {
     display: none !important;
 }

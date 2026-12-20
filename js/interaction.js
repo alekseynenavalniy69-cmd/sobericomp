@@ -29,7 +29,7 @@ export function createInteraction(
 
     let hovered = null;
     let selected = null;
-
+let interactionEnabled = true;
     let inspectionModel = null;
 
     let isRotating = false;
@@ -261,7 +261,12 @@ export function createInteraction(
     }
 
     function updateRaycast() {
+if (!interactionEnabled) {
 
+    setHovered(null);
+
+    return;
+}
         if (
             selected ||
             !desktop.controls.isLocked ||
@@ -446,7 +451,7 @@ export function createInteraction(
     // ==============================
 
     function startInspection(component) {
-
+if (!interactionEnabled) return;
         if (!component || selected) return;
 
         if (!desktop.controls.isLocked) return;
@@ -823,6 +828,20 @@ export function createInteraction(
     // ==============================
 
     return {
+        setEnabled(value) {
+
+        interactionEnabled = value;
+
+        if (!value) {
+
+            setHovered(null);
+
+            if (selected) {
+
+                stopInspection(false);
+            }
+        }
+    },
 
         update,
 

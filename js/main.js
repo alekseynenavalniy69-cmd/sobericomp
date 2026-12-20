@@ -1,3 +1,10 @@
+import {
+    createWorkstation
+} from "./workstation.js";
+
+import {
+    createAssembly
+} from "./assembly.js";
 import * as THREE from "three";
 import {
     createInteraction
@@ -114,7 +121,31 @@ const interaction = createInteraction(
 // ===============================
 // WEBXR
 // ===============================
+// ===============================
+// РАБОЧАЯ СТАНЦИЯ
+// ===============================
 
+const workstation = createWorkstation(
+    scene,
+    interaction
+);
+
+// ===============================
+// МИНИ-ИГРА СО СБОРКОЙ
+// ===============================
+
+const assembly = createAssembly(
+    scene,
+    camera,
+    renderer,
+    desktop,
+    interaction,
+    workstation
+);
+
+console.log("✅ Рабочая станция создана");
+
+console.log("✅ Система сборки создана");
 const vrButton = VRButton.createButton(renderer);
 
 document.body.appendChild(vrButton);
@@ -215,7 +246,13 @@ function animate() {
     // Проверка наведения и осмотра.
 
     interaction.update(delta);
+// Обновляем экран монитора
 
+workstation.update();
+
+// Обновляем мини-игру
+
+assembly.update();
     // Отрисовываем лабораторию.
 
     renderer.render(scene, camera);
@@ -229,4 +266,4 @@ function animate() {
   
 renderer.setAnimationLoop(animate);
 
-console.log("СобериКомп v0.1 загружен");
+console.log("СобериКомп v0.3 загружен");

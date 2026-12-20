@@ -16,7 +16,8 @@ export function createAssembly(
     renderer,
     desktop,
     interaction,
-    workstation
+    workstation,
+    assemblyCamera
 ) {
 
     // ==========================================
@@ -61,7 +62,7 @@ export function createAssembly(
 
     const center = new THREE.Vector2(0, 0);
 
-    raycaster.far = 3;
+    raycaster.far = 10;
 
 
     // ==========================================
@@ -647,32 +648,46 @@ export function createAssembly(
     // ОПРЕДЕЛЕНИЕ НАВЕДЕНИЯ
     // ==========================================
 
-    function getHit(objects, recursive = true) {
+function getHit(objects, recursive = true) {
 
-        if (!objects.length) return null;
+    if (!objects.length) return null;
 
-        camera.updateMatrixWorld();
+    const topView =
+        assemblyCamera.isActive() &&
+        !renderer.xr.isPresenting;
 
-        objects.forEach(object => {
+    const currentCamera = topView
+        ? assemblyCamera.camera
+        : camera;
 
-            object.updateWorldMatrix(
-                true,
-                recursive
-            );
-        });
+    const currentPointer = topView
+        ? assemblyCamera.pointer
+        : center;
 
-        raycaster.setFromCamera(
-            center,
-            camera
-        );
+    currentCamera.updateMatrixWorld();
 
-        const hits = raycaster.intersectObjects(
-            objects,
+    objects.forEach(object => {
+
+        object.updateWorldMatrix(
+            true,
             recursive
         );
+    });
 
-        return hits[0] || null;
-    }
+    raycaster.setFromCamera(
+        currentPointer,
+        currentCamera
+    );
+
+    raycaster.far = topView ? 10 : 3;
+
+    const hits = raycaster.intersectObjects(
+        objects,
+        recursive
+    );
+
+    return hits[0] || null;
+}
 
 
     function getTarget() {
@@ -858,13 +873,27 @@ export function createAssembly(
         // Отключаем взаимодействия шоурума
 
         interaction.setEnabled(false);
+        // Включаем вид сверху
+
+if (!renderer.xr.isPresenting) {
+
+    assemblyCamera.enable();
+
+    desktop.enterAssembly();
+}
+
+// Убираем прицел от первого лица
+
+document
+    .getElementById("crosshair")
+    .classList.add("hidden");
 
         showroomProgress.classList.add("hidden");
 
         location.textContent = "Сборка компьютера";
 
-        help.textContent =
-            "F — взять / установить | Q — вернуть | H — подсказка";
+       help.textContent =
+    "ЛКМ — взять / установить | ПКМ — вернуть | Колесо — масштаб | H — подсказка";
 
         // Создаём плату
 

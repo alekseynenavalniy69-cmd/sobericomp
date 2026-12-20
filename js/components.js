@@ -423,3 +423,25 @@ export function animateComponents(components, time, delta) {
             ) * 0.045;
     });
 }
+
+export function createAssemblyComponent(id) {
+
+    const factory = factories[id];
+
+    if (!factory) {
+
+        throw new Error(
+            `Неизвестное комплектующее: ${id}`
+        );
+    }
+
+    const model = factory();
+
+    model.userData.id = id;
+
+    model.userData.isAssemblyPart = true;
+
+    model.userData.installed = false;
+
+    return model;
+}

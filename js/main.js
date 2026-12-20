@@ -267,3 +267,80 @@ assembly.update();
 renderer.setAnimationLoop(animate);
 
 console.log("СобериКомп v0.3 загружен");
+// ===============================
+// РЕЖИМ РАЗРАБОТЧИКА
+// ===============================
+
+const debugMode = new URLSearchParams(
+    window.location.search
+).get("debug") === "1";
+
+if (debugMode) {
+
+    console.log("🛠 Режим разработчика активирован");
+
+    const debugLabel = document.createElement("div");
+
+    debugLabel.textContent =
+        "DEV MODE | F2 — НАЧАТЬ СБОРКУ";
+
+    debugLabel.style.cssText = `
+        position: fixed;
+
+        bottom: 15px;
+        right: 20px;
+
+        padding: 10px 15px;
+
+        background: rgba(0,0,0,0.8);
+
+        color: #ffce54;
+
+        font-family: monospace;
+
+        font-size: 13px;
+
+        border: 1px solid #ffce54;
+
+        border-radius: 6px;
+
+        z-index: 1000;
+
+        pointer-events: none;
+    `;
+
+    document.body.appendChild(debugLabel);
+
+    window.addEventListener("keydown", event => {
+
+        if (event.repeat) return;
+
+        if (event.code !== "F2") return;
+
+        if (renderer.xr.isPresenting) return;
+
+        if (interaction.isInspecting()) return;
+
+        event.preventDefault();
+
+        assembly.startAssembly();
+
+        // Перемещаем игрока перед столом
+
+        camera.position.set(
+            0,
+            CONFIG.player.height,
+            1.55
+        );
+
+        camera.lookAt(
+            0,
+            0.95,
+            0.15
+        );
+
+        console.log(
+            "🛠 Сборка запущена принудительно"
+        );
+    });
+}

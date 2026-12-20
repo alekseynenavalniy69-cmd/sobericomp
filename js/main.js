@@ -1,5 +1,7 @@
 import * as THREE from "three";
-
+import {
+    createInteraction
+} from "./interaction.js";
 import {
     VRButton
 } from "three/addons/webxr/VRButton.js";
@@ -99,7 +101,16 @@ const desktop = createControls(
     renderer,
     obstacles
 );
+// ===============================
+// ВЗАИМОДЕЙСТВИЕ С ПРЕДМЕТАМИ
+// ===============================
 
+const interaction = createInteraction(
+    camera,
+    renderer,
+    components,
+    desktop
+);
 // ===============================
 // WEBXR
 // ===============================
@@ -178,16 +189,42 @@ const clock = new THREE.Clock();
 
 function animate() {
 
-    const delta = Math.min(clock.getDelta(), 0.05);
+    const delta = Math.min(
+        clock.getDelta(),
+        0.05
+    );
+
     const time = clock.elapsedTime;
 
-    desktop.update(delta);
+    // Передвижение доступно только тогда,
+    // когда игрок не осматривает предмет.
+
+    if (!interaction.isInspecting()) {
+
+        desktop.update(delta);
+    }
+
+    // Анимация комплектующих на стендах.
 
     animateComponents(
         components,
         time,
         delta
     );
+
+    // Проверка наведения и осмотра.
+
+    interaction.update(delta);
+
+    // Отрисовываем лабораторию.
+
+    renderer.render(scene, camera);
+
+    // Поверх лаборатории отрисовываем
+    // предмет, находящийся в руках.
+
+    interaction.render();
+}
 
     renderer.render(scene, camera);
 }

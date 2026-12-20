@@ -334,22 +334,6 @@ if (debugMode) {
 
         assembly.startAssembly();
 
-        // Перемещаем игрока перед столом
-
-        camera.position.set(
-            0,
-            CONFIG.player.height,
-            1.55
-        );
-
-        camera.lookAt(
-            0,
-            0.95,
-            0.15
-        );
-
-        console.log(
-            "🛠 Сборка запущена принудительно"
-        );
+        
     });
 }

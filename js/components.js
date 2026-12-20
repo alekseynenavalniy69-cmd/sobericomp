@@ -186,88 +186,106 @@ function createMotherboard() {
 
     const group = new THREE.Group();
 
-    addBox(
+    // Основа материнской платы
+
+    const board = addBox(
         group,
         0.65, 0.73, 0.035,
         0, 0, 0,
         0x205347
     );
 
-    // Сокет CPU
+    board.name = "board-base";
 
-    addBox(
+    // ==============================
+    // СОКЕТ ПРОЦЕССОРА
+    // ==============================
+
+    const socket = addBox(
         group,
         0.2, 0.2, 0.045,
         -0.05, 0.12, 0.035,
         0xb5c3ce
     );
 
-    // Слоты RAM
+    socket.name = "cpu-socket";
+
+    socket.userData.slotType = "cpu";
+
+    // ==============================
+    // ОПЕРАТИВНАЯ ПАМЯТЬ
+    // ==============================
 
     for (let i = 0; i < 4; i++) {
 
-        addBox(
+        const slot = addBox(
             group,
             0.022, 0.38, 0.05,
+
             0.13 + i * 0.04,
             0.115,
             0.035,
-            i % 2 === 0 ? 0x192433 : 0x8393a8
+
+            i % 2 === 0
+                ? 0x192433
+                : 0x8393a8
         );
+
+        slot.name = `ram-slot-${i}`;
+
+        slot.userData.slotType = "ram";
     }
 
-    // PCI Express
+    // ==============================
+    // PCI EXPRESS
+    // ==============================
 
     for (let i = 0; i < 3; i++) {
 
-        addBox(
+        const slot = addBox(
             group,
             0.42, 0.025, 0.055,
+
             -0.03,
             -0.09 - i * 0.075,
             0.04,
+
             0x202735
         );
+
+        slot.name = `pcie-slot-${i}`;
+
+        slot.userData.slotType = "gpu";
     }
 
-    // Задняя панель портов
+    // ==============================
+    // РАЗЪЁМ M.2
+    // ==============================
+
+    const m2 = addBox(
+        group,
+        0.16, 0.025, 0.035,
+
+        -0.07,
+        -0.035,
+        0.03,
+
+        0x8899aa
+    );
+
+    m2.name = "m2-slot";
+
+    m2.userData.slotType = "ssd";
+
+    // ==============================
+    // ЗАДНЯЯ ПАНЕЛЬ
+    // ==============================
 
     addBox(
         group,
         0.075, 0.32, 0.09,
         -0.29, 0.12, 0.05,
         0xacbac9
-    );
-
-    return group;
-}
-
-function createSSD() {
-
-    const group = new THREE.Group();
-
-    addBox(
-        group,
-        0.72, 0.2, 0.03,
-        0, 0, 0,
-        0x145a4b
-    );
-
-    for (const x of [-0.2, 0, 0.2]) {
-
-        addBox(
-            group,
-            0.15, 0.14, 0.025,
-            x, 0, 0.02,
-            0x161c27
-        );
-    }
-
-    addBox(
-        group,
-        0.055, 0.17, 0.035,
-        0.36, 0, 0,
-        0xeac15c
     );
 
     return group;

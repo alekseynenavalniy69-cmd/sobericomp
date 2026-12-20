@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Собери ПК — интерактивная 3D-модель</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    #hud {
+      position: fixed; left: 12px; top: 12px; color: #fff;
+      background: rgba(0,0,0,.55); padding: 10px 14px; border-radius: 8px;
+      font-size: 14px; z-index: 10; max-width: 320px;
+    }
+    #hud button {
+      margin-top: 8px; margin-right: 6px; padding: 6px 10px;
+      border: 0; border-radius: 6px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="hud-text">Загрузка…</div>
+    <button id="btn-disassemble">Разборка</button>
+    <button id="btn-assemble">Сборка</button>
+    <button id="btn-reset">Сброс</button>
+  </div>
+
+  <a-scene background="color: #1a1a2e" renderer="antialias: true">
+    <a-sky color="#1a1a2e"></a-sky>
+    <a-plane position="0 0 -2" rotation="-90 0 0" width="10" height="10"
+             color="#2d2d44" shadow="receive: true"></a-plane>
+    <a-entity light="type: ambient; intensity: 0.6"></a-entity>
+    <a-entity light="type: directional; position: 2 4 3; intensity: 0.8"
+              shadow="cast: true"></a-entity>
+
+    <!-- Камера: статична, осмотр мышью -->
+    <a-entity id="rig" position="0 1.6 0">
+      <a-camera id="camera" look-controls="enabled: true"
+                wasd-controls="enabled: false" cursor="rayOrigin: mouse"></a-camera>
+    </a-entity>
+
+    <!-- Контейнер деталей -->
+    <a-entity id="parts-root"></a-entity>
+
+    <!-- Подсказка в пространстве -->
+    <a-entity id="hint" position="0 1.2 -1.5"
+              text="value: Кликни по детали, чтобы разобрать; перетащи на место, чтобы собрать; align: center; color: #ffffff; width: 3"
+              visible="true"></a-entity>
+  </a-scene>
+
+  <script>
+    const MODE = { DISASSEMBLE: 'disassemble', ASSEMBLE: 'assemble' };
+    let mode = MODE.DISASSEMBLE;
+    let parts = [];
+    let score = { placed: 0, errors: 0 };
+
+    const partsRoot = document.getElementById('parts-root');
+    const hudText = document.getElementById('hud-text');
+    const hint = document.getElementById('hint');
+
+    // ---------- Загрузка данных о деталях ----------
+    async function loadParts() {
+      const res = await fetch('parts.json');
+      const data = await res.json();
+      parts = data.parts;
+      renderParts();
+    }
+
+    // ---------- Отрисовка деталей ----------
+    function renderParts() {
+      partsRoot.innerHTML = '';
+      parts.forEach((p) => {
+        const el = document.createElement('a-entity');
+        el.setAttribute('id', p.id);
+        el.setAttribute('class', 'part');
+        el.setAttribute('position', `${p.start.x} ${p.start.y} ${p.start.z}`);
+        el.setAttribute('geometry', `primitive: box; width: ${p.size.x}; height: ${p.size.y}; depth: ${p.size.z}`);
+        el.setAttribute('material', `color: ${p.color}`);
+        el.setAttribute('data-target', JSON.stringify(p.target));
+        el.setAttribute('data-name', p.name);
+        el.setAttribute('data-desc', p.description);
+        el.setAttribute('data-placed', 'false');
+
+        // Простая подсветка при наведении
+        el.addEventListener('mouseenter', () => {
+          el.setAttribute('material', 'emissive', '#555555');
+        });
+        el.addEventListener('mouseleave', () => {
+          el.setAttribute('material', 'emissive', '#000000');
+        });
+
+        // Клик — разборка / карточка
+        el.addEventListener('click', () => onPartClick(el, p));
+
+        partsRoot.appendChild(el);
+      });
+      updateHud();
+    }
+
+    // ---------- Клик по детали ----------
+    function onPartClick(el, p) {
+      if (mode === MODE.DISASSEMBLE) {
+        // «Отодвигаем» деталь в сторону и показываем описание
+        const offset = { x: p.start.x * 1.6, y: p.start.y + 0.2, z: p.start.z - 0.4 };
+        el.setAttribute('animation', `property: position; to: ${offset.x} ${offset.y} ${offset.z}; dur: 400; easing: easeInOutQuad`);
+        showCard(p);
+        playSound('pick');
+      } else {
+        // В режиме сборки клик — это попытка поставить деталь (дублирует drag)
+        tryPlace(el, p);
+      }
+    }
+
+    // ---------- Карточка с описанием (пространственный UI) ----------
+    function showCard(p) {
+      let card = document.getElementById('part-card');
+      if (card) card.parentNode.removeChild(card);
+      card = document.createElement('a-entity');
+      card.setAttribute('id', 'part-card');
+      card.setAttribute('position', '0 1.8 -1.2');
+      card.setAttribute('geometry', 'primitive: plane; width: 1.6; height: 0.8');
+      card.setAttribute('material', 'color: #16213e; opacity: 0.95');
+      card.innerHTML = `
+        <a-text value="${p.name}" position="-0.7 0.28 0.01" width="1.4" color="#ffffff"></a-text>
+        <a-text value="${p.description}" position="-0.7 0.05 0.01" width="1.4" color="#c9d1d9" wrap-count="40"></a-text>
+      `;
+      document.querySelector('a-scene').appendChild(card);
+    }
+
+    // ---------- Drag & Drop в режиме сборки ----------
+    function enableDrag(el, p) {
+      let dragging = false;
+      let raycaster = new THREE.Raycaster();
+      let mouse = new THREE.Vector2();
+
+      el.addEventListener('mousedown', (evt) => {
+        if (mode !== MODE.ASSEMBLE) return;
+        dragging = true;
+        playSound('pick');
+      });
+
+      window.addEventListener('mousemove', (evt) => {
+        if (!dragging) return;
+        // Перемещаем деталь по плоскости стола (y фиксирован)
+        const camera = document.querySelector('a-camera').object3D;
+        mouse.x = (evt.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(evt.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -p.target.y);
+        const point = new THREE.Vector3();
+        raycaster.ray.intersectPlane(plane, point);
+        if (point) {
+          el.setAttribute('position', `${point.x} ${p.target.y} ${point.z}`);
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        tryPlace(el, p);
+      });
+    }
+
+    // ---------- Проверка попадания детали на место ----------
+    function tryPlace(el, p) {
+      const pos = el.getAttribute('position');
+      const dist = Math.hypot(pos.x - p.target.x, pos.z - p.target.z);
+      if (dist < 0.25) {
+        // Успех: фиксируем
+        el.setAttribute('position', `${p.target.x} ${p.target.y} ${p.target.z}`);
+        el.setAttribute('data-placed', 'true');
+        el.setAttribute('material', 'color', '#3fb950');
+        playSound('drop_ok');
+        if (el.getAttribute('data-placed') === 'true' && !el.dataset.counted) {
+          el.dataset.counted = '1';
+          score.placed++;
+          updateHud();
+          checkWin();
+        }
+      } else {
+        // Ошибка: возвращаем на старт
+        el.setAttribute('animation', `property: position; to: ${p.start.x} ${p.start.y} ${p.start.z}; dur: 300`);
+        playSound('drop_error');
+        score.errors++;
+        updateHud();
+      }
+    }
+
+    function checkWin() {
+      if (score.placed === parts.length) {
+        hudText.innerHTML = `🎉 ПК собран! Ошибок: ${score.errors}`;
+        hint.setAttribute('text', 'value', 'ПК собран! Нажми «Сброс», чтобы сыграть ещё раз');
+      }
+    }
+
+    // ---------- Звук ----------
+    function playSound(name) {
+      const audio = new Audio(`assets/sounds/${name}.wav`);
+      audio.volume = 0.4;
+      audio.play().catch(() => {});
+    }
+
+    // ---------- HUD ----------
+    function updateHud() {
+      if (mode === MODE.DISASSEMBLE) {
+        hudText.innerHTML = 'Режим: <b>Разборка</b>. Кликай по деталям, чтобы узнать их назначение.';
+      } else {
+        hudText.innerHTML = `Режим: <b>Сборка</b>. Собрано: ${score.placed}/${parts.length}, ошибок: ${score.errors}`;
+      }
+    }
+
+    // ---------- Переключение режимов ----------
+    document.getElementById('btn-disassemble').onclick = () => {
+      mode = MODE.DISASSEMBLE;
+      hint.setAttribute('text', 'value', 'Кликни по детали, чтобы разобрать и увидеть описание');
+      updateHud();
+    };
+
+    document.getElementById('btn-assemble').onclick = () => {
+      mode = MODE.ASSEMBLE;
+      hint.setAttribute('text', 'value', 'Перетащи деталь на её место на материнской плате');
+      resetPositions();
+      updateHud();
+    };
+
+    document.getElementById('btn-reset').onclick = () => {
+      score = { placed: 0, errors: 0 };
+      resetPositions();
+      updateHud();
+      hint.setAttribute('text', 'value', 'Сброс. Выбери режим и начни заново');
+    };
+
+    function resetPositions() {
+      parts.forEach((p) => {
+        const el = document.getElementById(p.id);
+        if (!el) return;
+        el.setAttribute('position', `${p.start.x} ${p.start.y} ${p.start.z}`);
+        el.setAttribute('material', 'color', p.color);
+        el.setAttribute('data-placed', 'false');
+        delete el.dataset.counted;
+      });
+      score = { placed: 0, errors: 0 };
+      updateHud();
+    }
+
+    // ---------- Инициализация ----------
+    loadParts().then(() => {
+      parts.forEach((p) => {
+        const el = document.getElementById(p.id);
+        enableDrag(el, p);
+      });
+      hint.setAttribute('text', 'value', 'Кликни по детали, чтобы разобрать; перетащи на место, чтобы собрать');
+    });
+  </script>
+</body>
+</html>

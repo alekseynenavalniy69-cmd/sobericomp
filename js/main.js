@@ -1,4 +1,7 @@
 import {
+    createAssemblyCamera
+} from "./assemblyCamera.js";
+import {
     createWorkstation
 } from "./workstation.js";
 

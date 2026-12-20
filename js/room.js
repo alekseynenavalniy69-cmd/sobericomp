@@ -338,15 +338,30 @@ export function createRoom(scene) {
         true
     );
 
-    const monitorLabel = createLabel(
-        "ЗОНА СБОРКИ ПК",
-        1.05,
-        0.17
-    );
+    // Интерактивный экран монитора
 
-    monitorLabel.position.set(0, 1.48, -0.515);
+const monitorScreen = new THREE.Mesh(
 
-    scene.add(monitorLabel);
+    new THREE.PlaneGeometry(
+        1.16,
+        0.59
+    ),
+
+    new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        toneMapped: false
+    })
+);
+
+monitorScreen.position.set(
+    0,
+    1.48,
+    -0.515
+);
+
+monitorScreen.name = "workstation-screen";
+
+scene.add(monitorScreen);
 
     obstacles.push({
         x: 0,

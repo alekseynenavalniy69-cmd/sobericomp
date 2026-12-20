@@ -60,23 +60,140 @@
 
     </div>
 
-    <div id="hud" class="hidden">
+   <div id="hud" class="hidden">
 
-        <div class="hud-title">
-            СОБЕРИ<span>КОМП</span>
+    <div class="hud-title">
+        СОБЕРИ<span>КОМП</span>
+    </div>
+
+    <div class="hud-location" id="location-text">
+        Выставочная лаборатория
+    </div>
+
+    <!-- Прогресс изучения -->
+
+    <div id="progress-panel">
+
+        <div class="progress-header">
+            ИЗУЧЕНО
+            <span id="progress-count">0 / 8</span>
         </div>
 
-        <div class="hud-location">
-            Выставочная лаборатория
+        <div class="progress-track">
+            <div id="progress-fill"></div>
         </div>
 
-        <div id="crosshair"></div>
+    </div>
 
-        <div class="hud-help">
-            WASD — движение &nbsp; | &nbsp;
-            Мышь — осмотр &nbsp; | &nbsp;
-            ESC — меню
+    <!-- Прицел -->
+
+    <div id="crosshair"></div>
+
+    <!-- Подсказка при наведении -->
+
+    <div id="interaction-hint" class="hidden">
+
+        <div id="interaction-name">
+            Комплектующее
         </div>
+
+        <div class="interaction-action">
+            <kbd>E</kbd> Взять предмет
+        </div>
+
+    </div>
+
+    <!-- Карточка осмотра -->
+
+    <div id="inspection-panel" class="hidden">
+
+        <div class="inspection-index" id="info-number">
+            01 / 08
+        </div>
+
+        <h2 id="info-title">
+            Процессор
+        </h2>
+
+        <div id="info-short">
+            CPU
+        </div>
+
+        <div class="info-divider"></div>
+
+        <div class="info-section">
+
+            <h3>НАЗНАЧЕНИЕ</h3>
+
+            <p id="info-description"></p>
+
+        </div>
+
+        <div class="info-section">
+
+            <h3>УСТАНОВКА</h3>
+
+            <p id="info-installation"></p>
+
+        </div>
+
+        <div class="info-section">
+
+            <h3>РАЗЪЁМ / КРЕПЛЕНИЕ</h3>
+
+            <p id="info-slot"></p>
+
+        </div>
+
+        <div class="info-fact">
+
+            <h3>ИНТЕРЕСНЫЙ ФАКТ</h3>
+
+            <p id="info-fact"></p>
+
+        </div>
+
+    </div>
+
+    <!-- Управление при осмотре -->
+
+    <div id="inspection-controls" class="hidden">
+
+        <div class="control-row">
+
+            <div>
+                <kbd>ЛКМ</kbd> Вращение
+            </div>
+
+            <div>
+                <kbd>Колесо</kbd> Масштаб
+            </div>
+
+            <div>
+                <kbd>R</kbd> Сброс
+            </div>
+
+        </div>
+
+        <div class="return-action">
+            <kbd>E</kbd> Вернуть предмет
+        </div>
+
+    </div>
+
+    <!-- Уведомления -->
+
+    <div id="notification" class="hidden"></div>
+
+    <!-- Основное управление -->
+
+    <div class="hud-help" id="normal-controls">
+
+        WASD — движение &nbsp; | &nbsp;
+        E — взаимодействие &nbsp; | &nbsp;
+        ESC — меню
+
+    </div>
 
     </div>
 

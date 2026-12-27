@@ -649,8 +649,8 @@ export function createAssembly(
             },
             {
                 id: "secondaryPcie",
-                position: [-0.03, -0.20, 0.08],
-                size: [0.44, 0.12, 0.04]
+    position: [-0.03, -0.29, 0.08],
+    size: [0.44, 0.045, 0.04]
             },
             {
                 id: "cooler",
@@ -1241,11 +1241,7 @@ export function createAssembly(
 
                 motherboard.add(part);
 
-                part.position.set(
-                    -0.05,
-                    0.12,
-                    0.074
-                );
+               part.position.set(0.05, 0.12, 0.074);
 
                 part.rotation.set(0, 0, 0);
 
@@ -1267,11 +1263,7 @@ export function createAssembly(
 
                 motherboard.add(part);
 
-                part.position.set(
-                    0.17,
-                    0.115,
-                    0.105
-                );
+              part.position.set(0.23, 0.115, 0.105);
 
                 part.rotation.set(
                     Math.PI / 2,
@@ -1289,11 +1281,8 @@ export function createAssembly(
 
                 motherboard.add(part);
 
-                part.position.set(
-                    -0.07,
-                    -0.035,
-                    0.065
-                );
+             
+part.position.set(0.01, -0.12, 0.065);
 
                 part.rotation.set(0, 0, 0);
 
@@ -1306,11 +1295,7 @@ export function createAssembly(
 
                 motherboard.add(part);
 
-                part.position.set(
-                    -0.05,
-                    0.12,
-                    0.222
-                );
+                part.position.set(0.05, 0.12, 0.222);
 
                 part.rotation.set(
                     Math.PI / 2,
@@ -1361,11 +1346,7 @@ export function createAssembly(
 
                 motherboard.add(part);
 
-                part.position.set(
-                    0.02,
-                    -0.09,
-                    0.188
-                );
+                part.position.set(-0.03, -0.18, 0.188);
 
                 part.rotation.set(
                     Math.PI / 2,

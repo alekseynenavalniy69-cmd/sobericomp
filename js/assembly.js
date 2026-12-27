@@ -1272,7 +1272,7 @@ export function createAssembly(
                     "ZXY"
                 );
 
-                part.scale.setScalar(0.5);
+                part.scale.setScalar(1);
 
                 break;
             }

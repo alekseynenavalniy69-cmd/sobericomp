@@ -1272,7 +1272,7 @@ export function createAssembly(
                     "ZXY"
                 );
 
-                part.scale.setScalar(0.42);
+                part.scale.setScalar(0.5);
 
                 break;
             }
@@ -1313,7 +1313,7 @@ part.position.set(0.01, -0.12, 0.065);
                 computerCase.add(part);
 
                 part.position.set(
-                    -0.23,
+                    -0.23,   
                     0.11,
                     0.09
                 );

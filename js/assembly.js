@@ -1277,7 +1277,7 @@ export function createAssembly(
                 motherboard.add(part);
 
              
-part.position.set(0.01, -0.15, 0.065);
+part.position.set(0.03, -0.12, 0.065);
 
                 part.rotation.set(0, 0, Math.PI / 2);
 

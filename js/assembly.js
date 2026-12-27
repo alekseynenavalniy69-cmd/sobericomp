@@ -1279,9 +1279,9 @@ export function createAssembly(
              
 part.position.set(0.01, -0.12, 0.065);
 
-                part.rotation.set(0, 0, 0);
+                part.rotation.set(0, 0, Math.PI / 2);
 
-                part.scale.setScalar(0.27);
+                part.scale.setScalar(1);
 
                 break;
             }

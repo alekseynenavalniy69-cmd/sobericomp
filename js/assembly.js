@@ -19,65 +19,65 @@ export function createAssembly(
     workstation,
     assemblyCamera
 ) {
-
     // ==========================================
     // СОСТОЯНИЕ ИГРЫ
     // ==========================================
 
     let active = false;
-
     let completed = false;
-
     let holding = false;
 
     let currentIndex = 0;
-
     let phase = "parts";
 
     let errors = 0;
-
     let hints = 0;
 
     let startTime = 0;
-
     let finishTime = 0;
 
     let currentPart = null;
-
     let motherboard = null;
-
     let computerCase = null;
-
-    let flashTimer = null;
-
-    let notificationTimer = null;
-
     let powerLight = null;
 
+    let flashTimer = null;
+    let notificationTimer = null;
+
+    let cameraSaved = false;
+
+    const savedCameraPosition = new THREE.Vector3();
+    const savedCameraQuaternion = new THREE.Quaternion();
+
     const installed = new Map();
-
     const targets = [];
-const HITBOX_COLORS = {
-    board: 0xffffff,
-    cpu: 0xff4d6d,
-    ram: 0x3da5ff,
-    ssd: 0xffd166,
-    cooler: 0xd26bff,
-    gpu: 0xff8733,
-    secondaryPcie: 0xa96bff,
-    motherboard: 0x55e6a5,
-    psu: 0x35e58c,
-    case: 0xc7d2e0
-};
 
-let hitboxDebugEnabled =
-    new URLSearchParams(window.location.search)
-        .get("hitboxes") === "1";
     const raycaster = new THREE.Raycaster();
-
     const center = new THREE.Vector2(0, 0);
 
-    raycaster.far = 10;
+    const params = new URLSearchParams(
+        window.location.search
+    );
+
+    const debugMode =
+        params.get("debug") === "1" ||
+        params.get("hitboxes") === "1";
+
+    let hitboxDebugEnabled =
+        params.get("hitboxes") === "1";
+
+    const HITBOX_COLORS = {
+        board: 0xffffff,
+        cpu: 0xff4d6d,
+        ram: 0x3da5ff,
+        ssd: 0xffd166,
+        cooler: 0xd26bff,
+        gpu: 0xff8733,
+        secondaryPcie: 0xa96bff,
+        motherboard: 0x55e6a5,
+        psu: 0x35e58c,
+        case: 0xc7d2e0
+    };
 
 
     // ==========================================
@@ -90,7 +90,7 @@ let hitboxDebugEnabled =
         "normal-controls"
     );
 
-    const location = document.getElementById(
+    const locationText = document.getElementById(
         "location-text"
     );
 
@@ -148,96 +148,14 @@ let hitboxDebugEnabled =
         border: 1px solid #00d9ff77;
 
         background: rgba(8,18,32,0.94);
-
         color: white;
 
         font-size: 16px;
 
         display: none;
-
         pointer-events: none;
     `);
-const hitboxLegend = createUI(`
-    position: absolute;
-    top: 100px;
-    right: 24px;
-    z-index: 1000;
 
-    padding: 14px 18px;
-    border: 1px solid #6d8298;
-    border-radius: 8px;
-
-    color: white;
-    background: rgba(8,18,32,0.94);
-
-    font: 13px/1.8 monospace;
-    pointer-events: none;
-
-    display: none;
-`);
-
-hitboxLegend.innerHTML = `
-    <b>ХИТБОКСЫ — F4</b><br>
-    <span style="color:#ff4d6d">■</span> CPU
-    <span style="color:#3da5ff">■</span> RAM
-    <span style="color:#ffd166">■</span> SSD<br>
-    <span style="color:#d26bff">■</span> Кулер
-    <span style="color:#ff8733">■</span> GPU
-    <span style="color:#ffffff">□</span> Плата
-`;
-
-function setHitboxDebug(enabled) {
-
-    hitboxDebugEnabled = enabled;
-
-    hitboxLegend.style.display =
-        enabled ? "block" : "none";
-
-    for (const target of targets) {
-
-        const isBoardArea =
-            target.userData.targetId === "board";
-
-        target.material.opacity = enabled
-            ? (isBoardArea ? 0.035 : 0.12)
-            : 0;
-
-        const outline =
-            target.userData.debugOutline;
-
-        if (outline) {
-            outline.visible = enabled;
-        }
-    }
-
-    console.info(
-        `Hitbox debug: ${enabled ? "ON" : "OFF"}`
-    );
-
-    if (enabled) {
-
-        console.table(
-            targets.map(target => ({
-                id: target.userData.targetId,
-                x: target.position.x.toFixed(3),
-                y: target.position.y.toFixed(3),
-                z: target.position.z.toFixed(3),
-                width: target.geometry.parameters.width,
-                height: target.geometry.parameters.height,
-                depth: target.geometry.parameters.depth
-            }))
-        );
-    }
-}
-
-window.addEventListener("keydown", event => {
-
-    if (event.repeat || event.code !== "F4") return;
-
-    event.preventDefault();
-
-    setHitboxDebug(!hitboxDebugEnabled);
-});
 
     const feedback = createUI(`
         position: absolute;
@@ -256,11 +174,9 @@ window.addEventListener("keydown", event => {
 
         font-size: 16px;
         line-height: 1.5;
-
         text-align: center;
 
         display: none;
-
         pointer-events: none;
     `);
 
@@ -277,19 +193,172 @@ window.addEventListener("keydown", event => {
         padding: 35px;
 
         border-radius: 18px;
-
         border: 1px solid #39e58c88;
 
         background: rgba(8,18,32,0.98);
-
         box-shadow: 0 0 50px #39e58c22;
 
         text-align: center;
 
         display: none;
-
         pointer-events: none;
     `);
+
+
+    // ==========================================
+    // ОТЛАДКА ХИТБОКСОВ
+    // ==========================================
+
+    const hitboxLegend = createUI(`
+        position: absolute;
+        top: 100px;
+        right: 24px;
+        z-index: 1000;
+
+        padding: 14px 18px;
+
+        border: 1px solid #6d8298;
+        border-radius: 8px;
+
+        color: white;
+        background: rgba(8,18,32,0.94);
+
+        font: 13px/1.8 monospace;
+
+        display: none;
+        pointer-events: none;
+    `);
+
+    hitboxLegend.innerHTML = `
+        <b>ХИТБОКСЫ — F4</b><br>
+        <span style="color:#ff4d6d">■</span> CPU
+        <span style="color:#3da5ff">■</span> RAM
+        <span style="color:#ffd166">■</span> SSD<br>
+        <span style="color:#d26bff">■</span> Кулер
+        <span style="color:#ff8733">■</span> GPU
+        <span style="color:#ffffff">□</span> Плата
+    `;
+
+
+    const hitboxToggle = createUI(`
+        position: absolute;
+        top: 18px;
+        right: 24px;
+        z-index: 1100;
+
+        padding: 10px 14px;
+
+        border: 1px solid #00d9ff;
+        border-radius: 7px;
+
+        color: #00d9ff;
+        background: rgba(8,18,32,0.96);
+
+        font: bold 13px monospace;
+
+        cursor: pointer;
+        user-select: none;
+
+        display: none;
+        pointer-events: auto;
+    `);
+
+
+    function updateHitboxVisual(target) {
+
+        const id = target.userData.targetId;
+
+        const color =
+            HITBOX_COLORS[id] ?? 0xffffff;
+
+        target.material.color.setHex(color);
+
+        const isBoard =
+            id === "board";
+
+        target.material.opacity =
+            hitboxDebugEnabled
+                ? (isBoard ? 0.035 : 0.12)
+                : 0;
+
+        const outline =
+            target.userData.debugOutline;
+
+        if (outline) {
+            outline.visible = hitboxDebugEnabled;
+            outline.material.color.setHex(color);
+        }
+    }
+
+
+    function setHitboxDebug(enabled) {
+
+        hitboxDebugEnabled = Boolean(enabled);
+
+        hitboxLegend.style.display =
+            hitboxDebugEnabled && active
+                ? "block"
+                : "none";
+
+        hitboxToggle.textContent =
+            hitboxDebugEnabled
+                ? "ХИТБОКСЫ: ВКЛ"
+                : "ХИТБОКСЫ: ВЫКЛ";
+
+        clearTimeout(flashTimer);
+        flashTimer = null;
+
+        for (const target of targets) {
+            updateHitboxVisual(target);
+        }
+
+        console.info(
+            `Hitbox debug: ${hitboxDebugEnabled ? "ON" : "OFF"}`
+        );
+
+        if (hitboxDebugEnabled && targets.length > 0) {
+
+            console.table(
+                targets.map(target => ({
+                    id: target.userData.targetId,
+                    x: target.position.x.toFixed(3),
+                    y: target.position.y.toFixed(3),
+                    z: target.position.z.toFixed(3),
+                    width: target.geometry.parameters.width,
+                    height: target.geometry.parameters.height,
+                    depth: target.geometry.parameters.depth
+                }))
+            );
+        }
+    }
+
+
+    hitboxToggle.addEventListener("click", event => {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        setHitboxDebug(!hitboxDebugEnabled);
+    });
+
+
+    // Capture нужен, чтобы F4 не терялся
+    // среди остальных обработчиков клавиатуры.
+
+    window.addEventListener(
+        "keydown",
+        event => {
+
+            if (event.code !== "F4") return;
+
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+
+            setHitboxDebug(!hitboxDebugEnabled);
+        },
+        true
+    );
 
 
     // ==========================================
@@ -299,7 +368,6 @@ window.addEventListener("keydown", event => {
     function showAction(text) {
 
         action.style.display = "block";
-
         action.textContent = text;
     }
 
@@ -315,22 +383,17 @@ window.addEventListener("keydown", event => {
         clearTimeout(notificationTimer);
 
         const colors = {
-
             success: "#39e58c",
-
             error: "#ff6969",
-
             info: "#00d9ff",
-
             hint: "#ffc857"
         };
 
-        const color = colors[type];
+        const color =
+            colors[type] ?? colors.info;
 
         feedback.style.display = "block";
-
         feedback.style.color = color;
-
         feedback.style.border =
             `1px solid ${color}`;
 
@@ -368,38 +431,45 @@ window.addEventListener("keydown", event => {
         const total = ASSEMBLY_STEPS.length;
 
         let title;
-
         let task;
 
         if (phase === "power") {
 
             title = "Подключение питания";
-                        task =
-    "Нажмите F для подключения кабелей питания.";
+
+            task =
+                "Нажмите F для подключения кабелей питания.";
 
         } else if (phase === "startup") {
 
             title = "Запуск компьютера";
 
             task =
-                 "Нажмите F для запуска компьютера.";
+                "Нажмите F для запуска компьютера.";
 
-        } else {
+        } else if (step) {
 
             title = step.title;
 
             task = holding
                 ? step.description
                 : `Возьмите: ${step.title}`;
+
+        } else {
+
+            title = "Сборка компьютера";
+
+            task = "Подготовка следующего этапа.";
         }
 
         const progress =
-            installed.size / total * 100;
+            total > 0
+                ? installed.size / total * 100
+                : 0;
 
         panel.style.display = "block";
 
         panel.innerHTML = `
-
             <div style="
                 color:#00d9ff;
                 font-size:12px;
@@ -430,13 +500,11 @@ window.addEventListener("keydown", event => {
                 border-radius:5px;
                 overflow:hidden;
             ">
-
                 <div style="
                     background:#00d9ff;
                     width:${progress}%;
                     height:100%;
                 "></div>
-
             </div>
 
             <div style="
@@ -454,7 +522,7 @@ window.addEventListener("keydown", event => {
 
 
     // ==========================================
-    // ВСПОМОГАТЕЛЬНАЯ ГЕОМЕТРИЯ
+    // ГЕОМЕТРИЯ
     // ==========================================
 
     function makeBox(
@@ -469,19 +537,14 @@ window.addEventListener("keydown", event => {
     ) {
 
         const mesh = new THREE.Mesh(
-
             new THREE.BoxGeometry(
                 width,
                 height,
                 depth
             ),
-
             new THREE.MeshStandardMaterial({
-
                 color,
-
                 roughness: 0.65,
-
                 metalness: 0.25
             })
         );
@@ -494,81 +557,136 @@ window.addEventListener("keydown", event => {
     }
 
 
-   function createTarget(
+    // ==========================================
+    // СОЗДАНИЕ ОДНОГО ХИТБОКСА
+    // ==========================================
+
+    function createTarget(parent, id, position, size) {
+
+        const color =
+            HITBOX_COLORS[id] ?? 0xffffff;
+
+        const geometry =
+            new THREE.BoxGeometry(...size);
+
+        const material =
+            new THREE.MeshBasicMaterial({
+                color,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                depthTest: false,
+                side: THREE.DoubleSide
+            });
+
+        const target = new THREE.Mesh(
+            geometry,
+            material
+        );
+
+        target.position.set(...position);
+        target.renderOrder = 1000;
+
+        target.userData.targetId = id;
+        target.userData.enabled = true;
+        target.userData.occupied = false;
+
+        const outline = new THREE.LineSegments(
+            new THREE.EdgesGeometry(geometry),
+            new THREE.LineBasicMaterial({
+                color,
+                transparent: true,
+                opacity: 0.95,
+                depthTest: false
+            })
+        );
+
+        outline.visible = hitboxDebugEnabled;
+        outline.renderOrder = 1001;
+
+        target.add(outline);
+        target.userData.debugOutline = outline;
+
+        parent.add(target);
+        targets.push(target);
+
+        updateHitboxVisual(target);
+
+        return target;
+    }
+
 
     // ==========================================
-    // РАЗЪЁМЫ МАТЕРИНСКОЙ ПЛАТЫ
+    // ХИТБОКСЫ МАТЕРИНСКОЙ ПЛАТЫ
     // ==========================================
 
     function createBoardTargets() {
 
-    // Координаты локальные относительно группы материнской платы.
-    // Её плоскость до установки лежит в XY, лицевая сторона — +Z.
+        // Координаты локальные относительно группы платы.
+        // Пока они соответствуют процедурной модели платы.
 
-    const definitions = [
-        {
-            id: "board",
-            position: [0, 0, 0.018],
-            size: [0.65, 0.73, 0.01]
-        },
-        {
-            id: "cpu",
-            position: [-0.05, 0.12, 0.065],
-            size: [0.21, 0.21, 0.045]
-        },
-        {
-            id: "ram",
-            position: [0.19, 0.115, 0.075],
-            size: [0.17, 0.38, 0.045]
-        },
-        {
-            id: "ssd",
-            position: [-0.07, -0.035, 0.065],
-            size: [0.21, 0.055, 0.04]
-        },
-        {
-            id: "gpu",
-            position: [-0.03, -0.09, 0.08],
-            size: [0.44, 0.05, 0.04]
-        },
-        {
-            id: "secondaryPcie",
-            position: [-0.03, -0.20, 0.08],
-            size: [0.44, 0.12, 0.04]
-        },
-        {
-            id: "cooler",
-            position: [-0.05, 0.12, 0.115],
-            size: [0.22, 0.22, 0.05],
-            enabled: false
-        }
-    ];
+        const definitions = [
+            {
+                id: "board",
+                position: [0, 0, 0.018],
+                size: [0.65, 0.73, 0.01]
+            },
+            {
+                id: "cpu",
+                position: [-0.05, 0.12, 0.065],
+                size: [0.21, 0.21, 0.045]
+            },
+            {
+                id: "ram",
+                position: [0.19, 0.115, 0.075],
+                size: [0.17, 0.38, 0.045]
+            },
+            {
+                id: "ssd",
+                position: [-0.07, -0.035, 0.065],
+                size: [0.21, 0.055, 0.04]
+            },
+            {
+                id: "gpu",
+                position: [-0.03, -0.09, 0.08],
+                size: [0.44, 0.05, 0.04]
+            },
+            {
+                id: "secondaryPcie",
+                position: [-0.03, -0.20, 0.08],
+                size: [0.44, 0.12, 0.04]
+            },
+            {
+                id: "cooler",
+                position: [-0.05, 0.12, 0.115],
+                size: [0.22, 0.22, 0.05],
+                enabled: false
+            }
+        ];
 
-    for (const definition of definitions) {
+        for (const definition of definitions) {
 
-        const target = createTarget(
-            motherboard,
-            definition.id,
-            definition.position,
-            definition.size
-        );
+            const target = createTarget(
+                motherboard,
+                definition.id,
+                definition.position,
+                definition.size
+            );
 
-        if (definition.enabled === false) {
-            target.userData.enabled = false;
+            if (definition.enabled === false) {
+                target.userData.enabled = false;
+            }
         }
     }
-}
 
 
     // ==========================================
-    // СОЗДАНИЕ ОТКРЫТОГО КОРПУСА
+    // ОТКРЫТЫЙ КОРПУС ДЛЯ СБОРКИ
     // ==========================================
 
     function createOpenCase() {
 
         computerCase = new THREE.Group();
-
-        scene.add(computerCase);
 
         computerCase.position.set(
             -0.32,
@@ -578,6 +696,8 @@ window.addEventListener("keydown", event => {
 
         computerCase.rotation.x =
             -Math.PI / 2;
+
+        scene.add(computerCase);
 
         // Основание
 
@@ -612,7 +732,7 @@ window.addEventListener("keydown", event => {
             );
         }
 
-        // Монтажная область платы
+        // Монтажная область материнской платы
 
         makeBox(
             computerCase,
@@ -621,7 +741,7 @@ window.addEventListener("keydown", event => {
             0x3b4b5d
         );
 
-        // Стойки материнской платы
+        // Стойки платы
 
         for (const x of [-0.52, 0.06]) {
 
@@ -645,7 +765,7 @@ window.addEventListener("keydown", event => {
             0x172230
         );
 
-        // Световой индикатор
+        // Индикатор питания
 
         powerLight = makeBox(
             computerCase,
@@ -654,7 +774,7 @@ window.addEventListener("keydown", event => {
             0x667788
         );
 
-        // Область корпуса
+        // Общая область корпуса
 
         createTarget(
             computerCase,
@@ -663,7 +783,7 @@ window.addEventListener("keydown", event => {
             [1.35, 1.15, 0.01]
         );
 
-        // Область материнской платы
+        // Место установки материнской платы
 
         createTarget(
             computerCase,
@@ -672,7 +792,7 @@ window.addEventListener("keydown", event => {
             [0.74, 0.82, 0.055]
         );
 
-        // Область блока питания
+        // Место установки блока питания
 
         createTarget(
             computerCase,
@@ -680,53 +800,79 @@ window.addEventListener("keydown", event => {
             [0.39, -0.29, 0.085],
             [0.43, 0.40, 0.055]
         );
+
+        computerCase.visible = false;
     }
 
 
     // ==========================================
-    // ОПРЕДЕЛЕНИЕ НАВЕДЕНИЯ
+    // RAYCASTER И ВИДИМОСТЬ ОБЪЕКТОВ
     // ==========================================
 
-function getHit(objects, recursive = true) {
+    function isEffectivelyVisible(object) {
 
-    if (!objects.length) return null;
+        let current = object;
 
-    const topView =
-        assemblyCamera.isActive() &&
-        !renderer.xr.isPresenting;
+        while (current) {
 
-    const currentCamera = topView
-        ? assemblyCamera.camera
-        : camera;
+            if (!current.visible) {
+                return false;
+            }
 
-    const currentPointer = topView
-        ? assemblyCamera.pointer
-        : center;
+            current = current.parent;
+        }
 
-    currentCamera.updateMatrixWorld();
+        return true;
+    }
 
-    objects.forEach(object => {
 
-        object.updateWorldMatrix(
-            true,
+    function getHit(objects, recursive = true) {
+
+        if (!objects || objects.length === 0) {
+            return null;
+        }
+
+        const topView =
+            assemblyCamera.isActive() &&
+            !renderer.xr.isPresenting;
+
+        const currentCamera = topView
+            ? assemblyCamera.camera
+            : camera;
+
+        const currentPointer = topView
+            ? assemblyCamera.pointer
+            : center;
+
+        currentCamera.updateMatrixWorld(true);
+
+        for (const object of objects) {
+
+            object.updateWorldMatrix(
+                true,
+                recursive
+            );
+        }
+
+        raycaster.setFromCamera(
+            currentPointer,
+            currentCamera
+        );
+
+        raycaster.far = topView ? 10 : 3;
+
+        const visibleObjects =
+            objects.filter(isEffectivelyVisible);
+
+        const hits = raycaster.intersectObjects(
+            visibleObjects,
             recursive
         );
-    });
 
-    raycaster.setFromCamera(
-        currentPointer,
-        currentCamera
-    );
-
-    raycaster.far = topView ? 10 : 3;
-
-    const hits = raycaster.intersectObjects(
-        objects,
-        recursive
-    );
-
-    return hits[0] || null;
-}
+        return hits.length > 0
+            ? hits[0]
+            : null;
+    }
 
 
     function getTarget() {
@@ -734,19 +880,21 @@ function getHit(objects, recursive = true) {
         const available = targets.filter(target => {
 
             if (!target.userData.enabled) {
-
                 return false;
             }
 
-            // Не даём установить плату
-            // в саму себя, пока она в руках.
+            if (!isEffectivelyVisible(target)) {
+                return false;
+            }
+
+            // Когда материнская плата в руках,
+            // её собственные разъёмы не считаются целью.
 
             if (
                 holding &&
                 currentPart === motherboard &&
                 target.parent === motherboard
             ) {
-
                 return false;
             }
 
@@ -766,6 +914,10 @@ function getHit(objects, recursive = true) {
 
     function lookingAtMonitor() {
 
+        if (!workstation.screen) {
+            return false;
+        }
+
         return Boolean(
             getHit([workstation.screen])
         );
@@ -775,7 +927,6 @@ function getHit(objects, recursive = true) {
     function lookingAtPart() {
 
         if (!currentPart || holding) {
-
             return false;
         }
 
@@ -786,14 +937,16 @@ function getHit(objects, recursive = true) {
 
 
     // ==========================================
-    // ПОЛОЖЕНИЕ НА СТОЛЕ
+    // ВОЗВРАТ ПРЕДМЕТА НА СТОЛ
     // ==========================================
 
     function placePartOnTable() {
 
         const step = getStep();
 
-        if (!step || !currentPart) return;
+        if (!step || !currentPart) {
+            return;
+        }
 
         scene.add(currentPart);
 
@@ -802,14 +955,13 @@ function getHit(objects, recursive = true) {
         if (step.id === "motherboard") {
 
             if (computerCase) {
-
                 computerCase.visible = false;
             }
 
             currentPart.position.set(
                 -0.32,
                 0.94,
-                0.2
+                0.20
             );
 
             currentPart.rotation.set(
@@ -824,7 +976,7 @@ function getHit(objects, recursive = true) {
         }
 
         currentPart.scale.setScalar(
-            step.tableScale
+            step.tableScale ?? 0.4
         );
 
         currentPart.rotation.set(
@@ -839,9 +991,6 @@ function getHit(objects, recursive = true) {
             0.25
         );
 
-        // Автоматически ставим деталь
-        // на поверхность столешницы.
-
         currentPart.updateMatrixWorld(true);
 
         const bounds = new THREE.Box3()
@@ -853,7 +1002,7 @@ function getHit(objects, recursive = true) {
 
 
     // ==========================================
-    // НАЧАЛО НОВОГО ЭТАПА
+    // ПЕРЕХОД К СЛЕДУЮЩЕЙ ДЕТАЛИ
     // ==========================================
 
     function beginStep() {
@@ -901,40 +1050,50 @@ function getHit(objects, recursive = true) {
 
     function startAssembly() {
 
-        if (active || completed) return;
+        if (active || completed) {
+            return;
+        }
+
+        savedCameraPosition.copy(camera.position);
+        savedCameraQuaternion.copy(camera.quaternion);
+        cameraSaved = true;
 
         active = true;
-
         phase = "parts";
-
         startTime = performance.now();
 
-        // Отключаем взаимодействия шоурума
-
         interaction.setEnabled(false);
-        // Включаем вид сверху
 
-if (!renderer.xr.isPresenting) {
+        if (showroomProgress) {
+            showroomProgress.classList.add("hidden");
+        }
 
-    assemblyCamera.enable();
+        if (locationText) {
+            locationText.textContent =
+                "Сборка компьютера";
+        }
 
-    desktop.enterAssembly();
-}
+        const crosshair =
+            document.getElementById("crosshair");
 
-// Убираем прицел от первого лица
+        if (crosshair) {
+            crosshair.classList.add("hidden");
+        }
 
-document
-    .getElementById("crosshair")
-    .classList.add("hidden");
+        help.textContent =
+            "ЛКМ — взять / установить | ПКМ — вернуть | Колесо — масштаб | H — подсказка";
 
-        showroomProgress.classList.add("hidden");
+        if (!renderer.xr.isPresenting) {
 
-        location.textContent = "Сборка компьютера";
+            assemblyCamera.enable();
 
-       help.textContent =
-    "ЛКМ — взять / установить | ПКМ — вернуть | Колесо — масштаб | H — подсказка";
+            desktop.enterAssembly();
+        }
 
-        // Создаём плату
+        hitboxToggle.style.display =
+            debugMode ? "block" : "none";
+
+        // Создаём материнскую плату
 
         motherboard =
             createAssemblyComponent("motherboard");
@@ -942,7 +1101,7 @@ document
         motherboard.position.set(
             -0.32,
             0.94,
-            0.2
+            0.20
         );
 
         motherboard.rotation.x =
@@ -951,6 +1110,11 @@ document
         scene.add(motherboard);
 
         createBoardTargets();
+
+        // Применяем начальное состояние отладки,
+        // в том числе для только что созданных хитбоксов.
+
+        setHitboxDebug(hitboxDebugEnabled);
 
         beginStep();
 
@@ -964,116 +1128,118 @@ document
 
 
     // ==========================================
-    // ЗАХВАТ ПРЕДМЕТА
+    // ЗАХВАТ КОМПЛЕКТУЮЩЕГО
     // ==========================================
 
     function grabPart() {
 
-    if (holding || !currentPart) return;
-
-    const step = getStep();
-
-    holding = true;
-
-    // Предмет остаётся в основной сцене,
-    // а не прикрепляется к камере.
-
-    scene.add(currentPart);
-
-    // Оставляем изначальные размеры
-    // и ориентацию комплектующего.
-
-    currentPart.rotation.set(
-        -Math.PI / 2,
-        0,
-        0
-    );
-
-    if (step.id === "motherboard") {
-
-        currentPart.scale.setScalar(1);
-
-        if (!computerCase) {
-
-            createOpenCase();
+        if (holding || !currentPart) {
+            return;
         }
 
-        computerCase.visible = true;
+        const step = getStep();
 
-    } else {
+        if (!step) {
+            return;
+        }
 
-        currentPart.scale.setScalar(
-            step.tableScale
+        holding = true;
+
+        scene.add(currentPart);
+
+        currentPart.rotation.set(
+            -Math.PI / 2,
+            0,
+            0
+        );
+
+        if (step.id === "motherboard") {
+
+            currentPart.scale.setScalar(1);
+
+            if (!computerCase) {
+                createOpenCase();
+            }
+
+            computerCase.visible = true;
+
+        } else {
+
+            currentPart.scale.setScalar(
+                step.tableScale ?? 0.4
+            );
+        }
+
+        renderer.domElement.style.cursor =
+            "grabbing";
+
+        workstation.showTask(
+            step.title,
+            step.description,
+            "Выберите место установки"
+        );
+
+        updatePanel();
+
+        hideAction();
+    }
+
+
+    // ==========================================
+    // ПЕРЕМЕЩЕНИЕ ДЕТАЛИ ЗА КУРСОРОМ
+    // ==========================================
+
+    function updateHeldPart() {
+
+        if (!holding || !currentPart) {
+            return;
+        }
+
+        if (!assemblyCamera.isActive()) {
+            return;
+        }
+
+        const point =
+            assemblyCamera.getPointerWorldPosition();
+
+        if (!point) {
+            return;
+        }
+
+        const step = getStep();
+
+        const offset =
+            step?.id === "motherboard"
+                ? 0.38
+                : 0.12;
+
+        const x = THREE.MathUtils.clamp(
+            point.x + offset,
+            -1.25,
+            1.25
+        );
+
+        const z = THREE.MathUtils.clamp(
+            point.z + offset,
+            -0.60,
+            0.65
+        );
+
+        currentPart.position.set(
+            x,
+            1.48,
+            z
         );
     }
 
-    renderer.domElement.style.cursor =
-        "grabbing";
-
-    workstation.showTask(
-        step.title,
-        step.description,
-        "Выберите место установки"
-    );
-
-    updatePanel();
-
-    hideAction();
-}
-    // ==========================================
-// ПЕРЕМЕЩЕНИЕ ПРЕДМЕТА ЗА КУРСОРОМ
-// ==========================================
-
-function updateHeldPart() {
-
-    if (!holding || !currentPart) return;
-
-    if (!assemblyCamera.isActive()) return;
-
-    const point =
-        assemblyCamera.getPointerWorldPosition();
-
-    if (!point) return;
-
-    // Деталь немного смещается относительно
-    // курсора, чтобы не перекрывать разъём.
-
-    const offset = getStep().id === "motherboard"
-        ? 0.38
-        : 0.12;
-
-    const x = THREE.MathUtils.clamp(
-        point.x + offset,
-        -1.25,
-        1.25
-    );
-
-    const z = THREE.MathUtils.clamp(
-        point.z + offset,
-        -0.60,
-        0.65
-    );
-
-    // Высота над столом
-
-    const y = 1.48;
-
-    currentPart.position.set(
-        x,
-        y,
-        z
-    );
-}
 
     // ==========================================
-    // УСТАНОВКА КОМПЛЕКТУЮЩИХ
+    // ПРИКРЕПЛЕНИЕ УСТАНОВЛЕННОЙ ДЕТАЛИ
     // ==========================================
 
     function attachPart(id, part) {
 
         switch (id) {
-
-            // ПРОЦЕССОР
 
             case "cpu": {
 
@@ -1094,12 +1260,12 @@ function updateHeldPart() {
                         target.userData.targetId === "cooler"
                 );
 
-                coolerTarget.userData.enabled = true;
+                if (coolerTarget) {
+                    coolerTarget.userData.enabled = true;
+                }
 
                 break;
             }
-
-            // ОПЕРАТИВНАЯ ПАМЯТЬ
 
             case "ram": {
 
@@ -1123,8 +1289,6 @@ function updateHeldPart() {
                 break;
             }
 
-            // SSD
-
             case "ssd": {
 
                 motherboard.add(part);
@@ -1141,8 +1305,6 @@ function updateHeldPart() {
 
                 break;
             }
-
-            // СИСТЕМА ОХЛАЖДЕНИЯ
 
             case "cooler": {
 
@@ -1165,8 +1327,6 @@ function updateHeldPart() {
                 break;
             }
 
-            // МАТЕРИНСКАЯ ПЛАТА
-
             case "motherboard": {
 
                 computerCase.add(part);
@@ -1184,8 +1344,6 @@ function updateHeldPart() {
                 break;
             }
 
-            // БЛОК ПИТАНИЯ
-
             case "psu": {
 
                 computerCase.add(part);
@@ -1202,8 +1360,6 @@ function updateHeldPart() {
 
                 break;
             }
-
-            // ВИДЕОКАРТА
 
             case "gpu": {
 
@@ -1237,9 +1393,15 @@ function updateHeldPart() {
 
     function tryInstall() {
 
-        if (!holding || !currentPart) return;
+        if (!holding || !currentPart) {
+            return;
+        }
 
         const step = getStep();
+
+        if (!step) {
+            return;
+        }
 
         const target = getTarget();
 
@@ -1253,9 +1415,8 @@ function updateHeldPart() {
             return;
         }
 
-        const targetId = target.userData.targetId;
-
-        // Ошибка установки
+        const targetId =
+            target.userData.targetId;
 
         if (
             targetId !== step.target ||
@@ -1264,10 +1425,13 @@ function updateHeldPart() {
 
             errors++;
 
-            const message = target.userData.occupied
-                ? SLOT_INFO.occupied
-                : SLOT_INFO[targetId] ||
-                  "Неподходящий разъём.";
+            const message =
+                target.userData.occupied
+                    ? SLOT_INFO.occupied
+                    : (
+                        SLOT_INFO[targetId] ??
+                        "Неподходящий разъём."
+                    );
 
             notify(message, "error");
 
@@ -1284,8 +1448,6 @@ function updateHeldPart() {
             return;
         }
 
-        // Успешная установка
-
         clearHint();
 
         const part = currentPart;
@@ -1300,7 +1462,6 @@ function updateHeldPart() {
         target.userData.occupied = true;
 
         holding = false;
-
         currentPart = null;
 
         notify(
@@ -1308,11 +1469,7 @@ function updateHeldPart() {
             "success"
         );
 
-        // После установки материнской платы
-        // её монтажная область больше не нужна.
-
         if (step.id === "motherboard") {
-
             target.userData.enabled = false;
         }
 
@@ -1329,29 +1486,31 @@ function updateHeldPart() {
     function clearHint() {
 
         clearTimeout(flashTimer);
+        flashTimer = null;
 
-        targets.forEach(target => {
-
-            target.material.opacity = 0;
-        });
+        for (const target of targets) {
+            updateHitboxVisual(target);
+        }
     }
 
 
-    function flashTarget(
-        target,
-        color,
-        duration
-    ) {
+    function flashTarget(target, color, duration) {
 
         clearHint();
 
         target.material.color.setHex(color);
-
         target.material.opacity = 0.65;
+
+        const outline =
+            target.userData.debugOutline;
+
+        if (outline) {
+            outline.material.color.setHex(color);
+        }
 
         flashTimer = setTimeout(() => {
 
-            target.material.opacity = 0;
+            updateHitboxVisual(target);
 
         }, duration);
     }
@@ -1359,7 +1518,9 @@ function updateHeldPart() {
 
     function showHint() {
 
-        if (!active || completed) return;
+        if (!active || completed) {
+            return;
+        }
 
         if (phase !== "parts") {
 
@@ -1373,16 +1534,16 @@ function updateHeldPart() {
 
         const step = getStep();
 
+        if (!step) {
+            return;
+        }
+
         if (!holding) {
 
             notify(
-
                 step.id === "motherboard"
-
                     ? "Возьмите собранную материнскую плату."
-
                     : "Нужное комплектующее находится справа на столе.",
-
                 "hint"
             );
 
@@ -1392,7 +1553,6 @@ function updateHeldPart() {
         hints++;
 
         const target = targets.find(item =>
-
             item.userData.targetId === step.target &&
             item.userData.enabled
         );
@@ -1406,10 +1566,7 @@ function updateHeldPart() {
             );
         }
 
-        notify(
-            step.hint,
-            "hint"
-        );
+        notify(step.hint, "hint");
 
         updatePanel();
     }
@@ -1424,7 +1581,6 @@ function updateHeldPart() {
         phase = "power";
 
         currentPart = null;
-
         holding = false;
 
         workstation.showTask(
@@ -1463,83 +1619,10 @@ function updateHeldPart() {
 
 
     // ==========================================
-    // ЗАПУСК КОМПЬЮТЕРА
+    // РЕЗУЛЬТАТЫ И ОЦЕНКА
     // ==========================================
 
-    function powerOn() {
-
-        if (installed.size !== ASSEMBLY_STEPS.length) {
-
-            notify(
-                "Не все комплектующие установлены.",
-                "error"
-            );
-
-            return;
-        }
-
-        if (phase !== "startup") return;
-
-        completed = true;
-
-        phase = "completed";
-
-        finishTime = performance.now();
-
-        hideAction();
-
-        clearHint();
-
-        clearTimeout(notificationTimer);
-
-        feedback.style.display = "none";
-
-        panel.style.display = "none";
-
-        // Включение индикатора питания
-
-        if (powerLight) {
-
-            powerLight.material.color.setHex(
-                0x00ff88
-            );
-
-            powerLight.material.emissive.setHex(
-                0x00ff88
-            );
-
-            powerLight.material.emissiveIntensity = 2;
-        }
-
-        // Подсветка собранного компьютера
-
-        const rgbLight = new THREE.PointLight(
-            0x00ccff,
-            0.8,
-            1.5
-        );
-
-        rgbLight.position.set(
-            0,
-            0.1,
-            0.35
-        );
-
-        computerCase.add(rgbLight);
-
-        workstation.showSuccess(
-            "Компьютер успешно запущен"
-        );
-
-        showResults();
-    }
-
-
-    // ==========================================
-    // СИСТЕМА ОЦЕНКИ
-    // ==========================================
-
-    function getScore() {
+    function calculateScore() {
 
         return Math.max(
             0,
@@ -1551,17 +1634,14 @@ function updateHeldPart() {
     function getRank(score) {
 
         if (score >= 90) {
-
             return "Эксперт";
         }
 
         if (score >= 75) {
-
             return "Уверенный сборщик";
         }
 
         if (score >= 60) {
-
             return "Начинающий сборщик";
         }
 
@@ -1571,15 +1651,14 @@ function updateHeldPart() {
 
     function getTime() {
 
-        const end = finishTime || performance.now();
+        const end =
+            finishTime || performance.now();
 
         const seconds = Math.floor(
             (end - startTime) / 1000
         );
 
-        const minutes = Math.floor(
-            seconds / 60
-        );
+        const minutes = Math.floor(seconds / 60);
 
         const remaining = seconds % 60;
 
@@ -1593,14 +1672,12 @@ function updateHeldPart() {
 
     function showResults() {
 
-        const score = getScore();
-
+        const score = calculateScore();
         const rank = getRank(score);
 
         resultPanel.style.display = "block";
 
         resultPanel.innerHTML = `
-
             <div style="
                 color:#39e58c;
                 font-size:15px;
@@ -1666,50 +1743,222 @@ function updateHeldPart() {
             ">
                 R — пройти заново
                 <br>
-                Enter — осмотреть собранный ПК
+                Enter — вернуться к осмотру
             </div>
         `;
 
         help.textContent =
-            "R — повторить | Enter — закрыть результаты";
+            "R — повторить | Enter — вернуться к осмотру";
 
-        location.textContent =
-            "Сборка завершена";
+        if (locationText) {
+            locationText.textContent =
+                "Сборка завершена";
+        }
     }
-// ==========================================
-// УПРАВЛЕНИЕ МЫШЬЮ
-// ==========================================
 
-renderer.domElement.addEventListener(
-    "mousedown",
-    event => {
 
-        if (!active || completed) return;
+    // ==========================================
+    // ЗАПУСК КОМПЬЮТЕРА
+    // ==========================================
 
-        if (!assemblyCamera.isActive()) return;
+    function powerOn() {
 
-        if (desktop.isPaused()) return;
+        if (
+            installed.size !== ASSEMBLY_STEPS.length
+        ) {
+
+            notify(
+                "Не все комплектующие установлены.",
+                "error"
+            );
+
+            return;
+        }
+
+        if (phase !== "startup") {
+            return;
+        }
+
+        completed = true;
+        phase = "completed";
+
+        finishTime = performance.now();
+
+        hideAction();
+        clearHint();
+
+        clearTimeout(notificationTimer);
+
+        feedback.style.display = "none";
+        panel.style.display = "none";
+
+        if (powerLight) {
+
+            powerLight.material.color.setHex(
+                0x00ff88
+            );
+
+            powerLight.material.emissive.setHex(
+                0x00ff88
+            );
+
+            powerLight.material.emissiveIntensity = 2;
+        }
+
+        const rgbLight = new THREE.PointLight(
+            0x00ccff,
+            0.8,
+            1.5
+        );
+
+        rgbLight.position.set(
+            0,
+            0.1,
+            0.35
+        );
+
+        computerCase.add(rgbLight);
+
+        workstation.showSuccess(
+            "Компьютер успешно запущен"
+        );
+
+        showResults();
+    }
+
+
+    // ==========================================
+    // ВОЗВРАТ К ОБЫЧНОЙ КАМЕРЕ
+    // ==========================================
+
+    function returnToShowroom() {
+
+        resultPanel.style.display = "none";
+
+        assemblyCamera.disable();
+
+        const crosshair =
+            document.getElementById("crosshair");
+
+        if (crosshair) {
+            crosshair.classList.remove("hidden");
+        }
+
+        hitboxLegend.style.display = "none";
+        hitboxToggle.style.display = "none";
+
+        if (cameraSaved) {
+
+            camera.position.copy(
+                savedCameraPosition
+            );
+
+            camera.quaternion.copy(
+                savedCameraQuaternion
+            );
+        }
+
+        if (locationText) {
+            locationText.textContent =
+                "Выставочная лаборатория";
+        }
+
+        if (showroomProgress) {
+            showroomProgress.classList.remove("hidden");
+        }
+
+        interaction.setEnabled(true);
+
+        desktop.exitAssembly();
+
+        help.textContent =
+            "WASD — осмотр | R — пройти заново";
+    }
+
+
+    // ==========================================
+    // КЛАВИАТУРА
+    // ==========================================
+
+    window.addEventListener("keydown", event => {
+
+        if (event.repeat) return;
 
         if (renderer.xr.isPresenting) return;
 
-        assemblyCamera.updatePointer(event);
+        if (desktop.isPaused()) return;
 
-        // Правая кнопка — вернуть предмет
+        if (interaction.isInspecting()) return;
 
-        if (event.button === 2) {
+        if (!active && !desktop.controls.isLocked) {
+            return;
+        }
 
-            if (holding && currentPart) {
+        // После завершения сборки
 
-                clearHint();
+        if (completed) {
 
-                placePartOnTable();
+            if (event.code === "KeyR") {
+                window.location.reload();
+                return;
+            }
 
-                renderer.domElement.style.cursor =
-                    "default";
+            if (event.code === "Enter") {
+                returnToShowroom();
+                return;
+            }
 
-                updatePanel();
+            return;
+        }
 
-                const step = getStep();
+        // Старт сборки из шоурума
+
+        if (!active) {
+
+            if (
+                event.code === "KeyF" &&
+                interaction.isCompleted() &&
+                lookingAtMonitor()
+            ) {
+                startAssembly();
+            }
+
+            return;
+        }
+
+        // Подсказка
+
+        if (event.code === "KeyH") {
+            showHint();
+            return;
+        }
+
+        // Сброс масштаба камеры
+
+        if (event.code === "KeyR") {
+            assemblyCamera.resetZoom();
+            return;
+        }
+
+        // Возврат предмета на стол
+
+        if (
+            event.code === "KeyQ" &&
+            holding &&
+            phase === "parts"
+        ) {
+
+            clearHint();
+            placePartOnTable();
+
+            renderer.domElement.style.cursor =
+                "default";
+
+            updatePanel();
+
+            const step = getStep();
+
+            if (step) {
 
                 workstation.showTask(
                     step.title,
@@ -1721,220 +1970,105 @@ renderer.domElement.addEventListener(
             return;
         }
 
-        // Только левая кнопка мыши
+        if (event.code !== "KeyF") return;
 
-        if (event.button !== 0) return;
-
-        if (phase !== "parts") return;
-
-        // Если ничего не держим,
-        // пробуем взять комплектующее.
-
-        if (!holding) {
-
-            if (lookingAtPart()) {
-
-                grabPart();
-            }
-
+        if (phase === "power") {
+            connectPower();
             return;
         }
 
-        // Если предмет уже в руках,
-        // пробуем установить его.
-
-        tryInstall();
-
-        if (!holding) {
-
-            renderer.domElement.style.cursor =
-                "default";
+        if (phase === "startup") {
+            powerOn();
         }
-    }
-);
+    });
 
-// Отключаем контекстное меню браузера
-// во время сборки
-
-renderer.domElement.addEventListener(
-    "contextmenu",
-    event => {
-
-        if (assemblyCamera.isActive()) {
-
-            event.preventDefault();
-        }
-    }
-);
 
     // ==========================================
-// КЛАВИАТУРА
-// ==========================================
+    // УПРАВЛЕНИЕ МЫШЬЮ
+    // ==========================================
 
-window.addEventListener("keydown", event => {
+    renderer.domElement.addEventListener(
+        "mousedown",
+        event => {
 
-    if (event.repeat) return;
+            if (!active || completed) return;
 
-    if (renderer.xr.isPresenting) return;
+            if (!assemblyCamera.isActive()) return;
 
-    if (desktop.isPaused()) return;
+            if (desktop.isPaused()) return;
 
-    if (interaction.isInspecting()) return;
+            if (renderer.xr.isPresenting) return;
 
-    // В шоуруме требуется захват курсора.
+            assemblyCamera.updatePointer(event);
 
-    if (!active && !desktop.controls.isLocked) {
+            // ПКМ — вернуть деталь
 
-        return;
-    }
+            if (event.button === 2) {
 
-    // ======================================
-    // ЗАВЕРШЕНИЕ ИГРЫ
-    // ======================================
+                event.preventDefault();
 
-    if (completed) {
+                if (holding && currentPart) {
 
-        if (event.code === "KeyR") {
+                    clearHint();
+                    placePartOnTable();
 
-            window.location.reload();
+                    renderer.domElement.style.cursor =
+                        "default";
+
+                    updatePanel();
+
+                    const step = getStep();
+
+                    if (step) {
+
+                        workstation.showTask(
+                            step.title,
+                            step.task,
+                            "Возьмите комплектующее"
+                        );
+                    }
+                }
+
+                return;
+            }
+
+            if (event.button !== 0) return;
+
+            if (phase !== "parts") return;
+
+            // ЛКМ: взять деталь
+
+            if (!holding) {
+
+                if (lookingAtPart()) {
+                    grabPart();
+                }
+
+                return;
+            }
+
+            // ЛКМ: установить деталь
+
+            tryInstall();
+
+            if (!holding) {
+
+                renderer.domElement.style.cursor =
+                    "default";
+            }
         }
+    );
 
-        if (
-            event.code === "Enter" &&
-            assemblyCamera.isActive()
-        ) {
 
-            resultPanel.style.display = "none";
+    renderer.domElement.addEventListener(
+        "contextmenu",
+        event => {
 
-            assemblyCamera.disable();
-
-            document
-                .getElementById("crosshair")
-                .classList.remove("hidden");
-
-            camera.position.set(
-                0,
-                CONFIG_PLAYER_HEIGHT(),
-                1.65
-            );
-
-            camera.lookAt(
-                0,
-                1,
-                0.1
-            );
-
-            desktop.exitAssembly();
-
-            help.textContent =
-                "WASD — осмотр | R — пройти заново";
+            if (assemblyCamera.isActive()) {
+                event.preventDefault();
+            }
         }
-
-        return;
-    }
-
-    // ======================================
-    // НАЧАЛО СБОРКИ
-    // ======================================
-
-    if (!active) {
-
-        if (
-            event.code === "KeyF" &&
-            interaction.isCompleted() &&
-            lookingAtMonitor()
-        ) {
-
-            startAssembly();
-        }
-
-        return;
-    }
-
-    // ======================================
-    // ПОДСКАЗКА
-    // ======================================
-
-    if (event.code === "KeyH") {
-
-        showHint();
-
-        return;
-    }
-
-    // ======================================
-    // СБРОС МАСШТАБА
-    // ======================================
-
-    if (event.code === "KeyR") {
-
-        assemblyCamera.resetZoom();
-
-        return;
-    }
-
-    // ======================================
-    // ВОЗВРАТ ПРЕДМЕТА
-    // ======================================
-
-    if (
-        event.code === "KeyQ" &&
-        holding &&
-        phase === "parts"
-    ) {
-
-        clearHint();
-
-        placePartOnTable();
-
-        renderer.domElement.style.cursor =
-            "default";
-
-        updatePanel();
-
-        const step = getStep();
-
-        workstation.showTask(
-            step.title,
-            step.task,
-            "Возьмите комплектующее"
-        );
-
-        return;
-    }
-
-    // ======================================
-    // ПОДКЛЮЧЕНИЕ ПИТАНИЯ
-    // ======================================
-
-    if (event.code !== "KeyF") return;
-
-    if (phase === "power") {
-
-        connectPower();
-
-        return;
-    }
-
-    // ======================================
-    // ЗАПУСК КОМПЬЮТЕРА
-    // ======================================
-
-    if (phase === "startup") {
-
-        powerOn();
-
-        return;
-    }
-});
-
-// Высота игрока при возвращении
-// к обычной камере.
-
-function CONFIG_PLAYER_HEIGHT() {
-
-    return 1.65;
-}
+    );
 
 
     // ==========================================
@@ -1948,7 +2082,6 @@ function CONFIG_PLAYER_HEIGHT() {
             if (holding && currentPart) {
 
                 placePartOnTable();
-
                 updatePanel();
             }
         }
@@ -1959,128 +2092,129 @@ function CONFIG_PLAYER_HEIGHT() {
     // ОБНОВЛЕНИЕ КАЖДЫЙ КАДР
     // ==========================================
 
-function update() {
+    function update() {
 
-    if (
-        renderer.xr.isPresenting ||
-        desktop.isPaused() ||
-        interaction.isInspecting() ||
-        completed
-    ) {
-
-        hideAction();
-
-        return;
-    }
-
-    // ======================================
-    // ОБЫЧНЫЙ ШОУРУМ
-    // ======================================
-
-    if (!active) {
-
-        if (!desktop.controls.isLocked) {
+        if (
+            renderer.xr.isPresenting ||
+            desktop.isPaused() ||
+            interaction.isInspecting() ||
+            completed
+        ) {
 
             hideAction();
 
             return;
         }
 
-        if (
-            interaction.isCompleted() &&
-            lookingAtMonitor()
-        ) {
+        // Шоурум
+
+        if (!active) {
+
+            if (!desktop.controls.isLocked) {
+                hideAction();
+                return;
+            }
+
+            if (
+                interaction.isCompleted() &&
+                lookingAtMonitor()
+            ) {
+
+                showAction(
+                    "[ F ] Начать сборку компьютера"
+                );
+
+            } else {
+
+                hideAction();
+            }
+
+            return;
+        }
+
+        // Подключение питания
+
+        if (phase === "power") {
 
             showAction(
-                "[ F ] Начать сборку компьютера"
+                "[ F ] Подключить питание"
+            );
+
+            return;
+        }
+
+        // Запуск компьютера
+
+        if (phase === "startup") {
+
+            showAction(
+                "[ F ] Запустить компьютер"
+            );
+
+            return;
+        }
+
+        const step = getStep();
+
+        if (!step) {
+            hideAction();
+            return;
+        }
+
+        // Деталь в руках
+
+        if (holding) {
+
+            updateHeldPart();
+
+            renderer.domElement.style.cursor =
+                "grabbing";
+
+            const target = getTarget();
+
+            if (target) {
+
+                showAction(
+                    `[ ЛКМ ] Установить: ${step.title}`
+                );
+
+            } else {
+
+                hideAction();
+            }
+
+            return;
+        }
+
+        // Наведение на деталь на столе
+
+        if (lookingAtPart()) {
+
+            renderer.domElement.style.cursor =
+                "grab";
+
+            showAction(
+                `[ ЛКМ ] Взять: ${step.title}`
             );
 
         } else {
 
-            hideAction();
-        }
-
-        return;
-    }
-
-    // ======================================
-    // ПОДКЛЮЧЕНИЕ ПИТАНИЯ
-    // ======================================
-
-    if (phase === "power") {
-
-        showAction(
-            "[ F ] Подключить питание"
-        );
-
-        return;
-    }
-
-    // ======================================
-    // ЗАПУСК КОМПЬЮТЕРА
-    // ======================================
-
-    if (phase === "startup") {
-
-        showAction(
-            "[ F ] Запустить компьютер"
-        );
-
-        return;
-    }
-
-    const step = getStep();
-
-    if (!step) return;
-
-    // ======================================
-    // ПЕРЕМЕЩЕНИЕ ДЕТАЛИ
-    // ======================================
-
-    if (holding) {
-
-        updateHeldPart();
-
-        renderer.domElement.style.cursor =
-            "grabbing";
-
-        const target = getTarget();
-
-        if (target) {
-
-            showAction(
-                `[ ЛКМ ] Установить: ${step.title}`
-            );
-
-        } else {
+            renderer.domElement.style.cursor =
+                "default";
 
             hideAction();
         }
-
-        return;
     }
 
-    // ======================================
-    // НАВЕДЕНИЕ НА КОМПЛЕКТУЮЩЕЕ
-    // ======================================
 
-    if (lookingAtPart()) {
+    // ==========================================
+    // НАЧАЛЬНОЕ СОСТОЯНИЕ ОТЛАДКИ
+    // ==========================================
 
-        renderer.domElement.style.cursor =
-            "grab";
-
-        showAction(
-            `[ ЛКМ ] Взять: ${step.title}`
-        );
-
-    } else {
-
-        renderer.domElement.style.cursor =
-            "default";
-
-        hideAction();
-    }
-}
+    hitboxToggle.textContent =
+        hitboxDebugEnabled
+            ? "ХИТБОКСЫ: ВКЛ"
+            : "ХИТБОКСЫ: ВЫКЛ";
 
 
     // ==========================================
@@ -2094,38 +2228,35 @@ function update() {
         startAssembly,
 
         isActive() {
-
             return active;
         },
 
         isCompleted() {
-
             return completed;
         },
 
         getErrors() {
-
             return errors;
         },
 
         getHints() {
-
             return hints;
         },
 
         getScore() {
-
-            return getScore();
+            return calculateScore();
         },
 
         getInstalledCount() {
-
             return installed.size;
         },
 
         getCurrentStep() {
-
             return getStep();
+        },
+
+        isHitboxDebugEnabled() {
+            return hitboxDebugEnabled;
         }
     };
 }

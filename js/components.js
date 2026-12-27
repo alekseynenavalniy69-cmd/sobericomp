@@ -441,7 +441,7 @@ export function createComponents(scene) {
 
     CONFIG.pedestals.forEach((data, index) => {
 
-        const model = factories[data.id]();
+        const model = createSwappableModel(data.id);
 
         model.position.set(
             data.x,
@@ -493,7 +493,7 @@ export function createAssemblyComponent(id) {
         );
     }
 
-    const model = factory();
+    const model = createSwappableModel(id);
 
     model.userData.id = id;
 
@@ -502,4 +502,219 @@ export function createAssemblyComponent(id) {
     model.userData.installed = false;
 
     return model;
+}
+// ==============================
+// GLB-МОДЕЛИ ПОВЕРХ ЗАГЛУШЕК
+// ==============================
+
+// Открыть страницу с ?models=procedural,
+// чтобы временно вернуть процедурные модели.
+const USE_GLB_MODELS =
+    new URLSearchParams(window.location.search).get("models") !== "procedural";
+
+// Эти модели плоские: самая тонкая ось станет осью Z,
+// как у процедурных заглушек.
+const FLAT_MODELS = new Set([
+    "cpu",
+    "ram",
+    "gpu",
+    "motherboard",
+    "ssd"
+]);
+
+// Ручная настройка после просмотра моделей.
+// rotation — поворот в радианах по осям X, Y, Z.
+// scale — дополнительный множитель размера.
+const MODEL_CONFIG = {
+    cpu:         { rotation: [0, 0, 0], scale: 1 },
+    ram:         { rotation: [0, 0, 0], scale: 1 },
+    gpu:         { rotation: [0, 0, 0], scale: 1 },
+    motherboard: { rotation: [0, 0, 0], scale: 1 },
+    ssd:         { rotation: [0, 0, 0], scale: 1 },
+    psu:         { rotation: [0, 0, 0], scale: 1 },
+    cooler:      { rotation: [0, 0, 0], scale: 1 },
+    case:        { rotation: [0, 0, 0], scale: 1 }
+};
+
+// Границы объекта в системе координат его родителя.
+// Не зависят от текущего положения объекта в мире.
+// Границы объекта в системе координат его родителя.
+function getBoundsInParentSpace(root) {
+
+    // Обновляем матрицы всего поддерева, а не только корня.
+    root.updateMatrixWorld(true);
+
+    const box = new THREE.Box3();
+
+    root.traverse(node => {
+
+        if (!node.isMesh || !node.geometry) return;
+
+        if (!node.geometry.boundingBox) {
+            node.geometry.computeBoundingBox();
+        }
+
+        if (!node.geometry.boundingBox) return;
+
+        const matrix = new THREE.Matrix4();
+
+        let current = node;
+
+        while (current && current !== root.parent) {
+            matrix.premultiply(current.matrix);
+            current = current.parent;
+        }
+
+        box.union(
+            node.geometry.boundingBox
+                .clone()
+                .applyMatrix4(matrix)
+        );
+    });
+
+    return box;
+}
+
+// Автоматический поворот плоских моделей:
+// самая тонкая ось становится осью Z.
+function getAutoOrientation(id, orient) {
+
+    if (!FLAT_MODELS.has(id)) {
+        return new THREE.Quaternion();
+    }
+
+    const size = getBoundsInParentSpace(orient)
+        .getSize(new THREE.Vector3());
+
+    const axes = [
+        ["x", size.x],
+        ["y", size.y],
+        ["z", size.z]
+    ];
+
+    const thin = axes.reduce(
+        (a, b) => (b[1] < a[1] ? b : a)
+    )[0];
+
+    if (thin === "y") {
+
+        return new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(Math.PI / 2, 0, 0)
+        );
+    }
+
+    if (thin === "x") {
+
+        return new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(0, Math.PI / 2, 0)
+        );
+    }
+
+    return new THREE.Quaternion();
+}
+
+async function attachGLBModel(outer, id, placeholder) {
+ const glbBox = getBoundsInParentSpace(orient);
+    if (glbBox.isEmpty()) {
+    console.warn(`GLB ${id} не содержит геометрии, оставляем заглушку`);
+    return;
+}
+    const glb = await createModelInstance(id);
+
+    const config = MODEL_CONFIG[id] ?? {
+        rotation: [0, 0, 0],
+        scale: 1
+    };
+
+    // 1. Ориентация: сначала автоматическая,
+    // затем ручная поправка из MODEL_CONFIG.
+
+    const orient = new THREE.Group();
+
+    orient.add(glb);
+
+    orient.quaternion.identity();
+
+    const autoRotation = getAutoOrientation(id, orient);
+
+    const manualRotation = new THREE.Quaternion()
+        .setFromEuler(
+            new THREE.Euler(...config.rotation)
+        );
+
+    orient.quaternion
+        .copy(manualRotation)
+        .multiply(autoRotation);
+
+    // 2. Подгонка размеров под заглушку
+
+    const fit = new THREE.Group();
+
+    fit.add(orient);
+
+    const targetBox = getBoundsInParentSpace(placeholder);
+
+    const targetSize = targetBox.getSize(new THREE.Vector3());
+
+    const targetCenter = targetBox.getCenter(new THREE.Vector3());
+
+    const glbBox = getBoundsInParentSpace(orient);
+
+    const glbSize = glbBox.getSize(new THREE.Vector3());
+
+    const glbCenter = glbBox.getCenter(new THREE.Vector3());
+
+    const ratios = ["x", "y", "z"].map(axis =>
+        glbSize[axis] > 0.0001
+            ? targetSize[axis] / glbSize[axis]
+            : Infinity
+    );
+
+    const scale = Math.min(...ratios) * config.scale;
+if (!Number.isFinite(scale) || scale <= 0) {
+    console.warn(`Не удалось вычислить масштаб для ${id}, оставляем заглушку`);
+    return;
+}
+    fit.scale.setScalar(scale);
+
+    fit.position
+        .copy(targetCenter)
+        .sub(glbCenter.clone().multiplyScalar(scale));
+
+    // 3. Заменяем заглушку моделью.
+    // Невидимые области установки остаются в outer.
+
+    outer.remove(placeholder);
+
+    outer.add(fit);
+
+    console.info(
+        `GLB ${id}: размер ${glbSize.x.toFixed(3)} × ${glbSize.y.toFixed(3)} × ${glbSize.z.toFixed(3)}, масштаб ${scale.toFixed(3)}`
+    );
+}
+
+function createSwappableModel(id) {
+
+    const outer = new THREE.Group();
+
+    // Заглушка доступна сразу, поэтому сборка и осмотр
+    // работают даже до окончания загрузки GLB.
+
+    const placeholder = factories[id]();
+
+    outer.add(placeholder);
+
+    if (USE_GLB_MODELS) {
+
+        attachGLBModel(outer, id, placeholder)
+            .catch(error => {
+
+                console.warn(
+                    `Оставляем заглушку для ${id}:`,
+                    error
+                );
+            });
+    }
+
+    return outer;
 }

@@ -57,7 +57,22 @@ export function createAssembly(
     const installed = new Map();
 
     const targets = [];
+const HITBOX_COLORS = {
+    board: 0xffffff,
+    cpu: 0xff4d6d,
+    ram: 0x3da5ff,
+    ssd: 0xffd166,
+    cooler: 0xd26bff,
+    gpu: 0xff8733,
+    secondaryPcie: 0xa96bff,
+    motherboard: 0x55e6a5,
+    psu: 0x35e58c,
+    case: 0xc7d2e0
+};
 
+let hitboxDebugEnabled =
+    new URLSearchParams(window.location.search)
+        .get("hitboxes") === "1";
     const raycaster = new THREE.Raycaster();
 
     const center = new THREE.Vector2(0, 0);
@@ -142,7 +157,87 @@ export function createAssembly(
 
         pointer-events: none;
     `);
+const hitboxLegend = createUI(`
+    position: absolute;
+    top: 100px;
+    right: 24px;
+    z-index: 1000;
 
+    padding: 14px 18px;
+    border: 1px solid #6d8298;
+    border-radius: 8px;
+
+    color: white;
+    background: rgba(8,18,32,0.94);
+
+    font: 13px/1.8 monospace;
+    pointer-events: none;
+
+    display: none;
+`);
+
+hitboxLegend.innerHTML = `
+    <b>ХИТБОКСЫ — F4</b><br>
+    <span style="color:#ff4d6d">■</span> CPU
+    <span style="color:#3da5ff">■</span> RAM
+    <span style="color:#ffd166">■</span> SSD<br>
+    <span style="color:#d26bff">■</span> Кулер
+    <span style="color:#ff8733">■</span> GPU
+    <span style="color:#ffffff">□</span> Плата
+`;
+
+function setHitboxDebug(enabled) {
+
+    hitboxDebugEnabled = enabled;
+
+    hitboxLegend.style.display =
+        enabled ? "block" : "none";
+
+    for (const target of targets) {
+
+        const isBoardArea =
+            target.userData.targetId === "board";
+
+        target.material.opacity = enabled
+            ? (isBoardArea ? 0.035 : 0.12)
+            : 0;
+
+        const outline =
+            target.userData.debugOutline;
+
+        if (outline) {
+            outline.visible = enabled;
+        }
+    }
+
+    console.info(
+        `Hitbox debug: ${enabled ? "ON" : "OFF"}`
+    );
+
+    if (enabled) {
+
+        console.table(
+            targets.map(target => ({
+                id: target.userData.targetId,
+                x: target.position.x.toFixed(3),
+                y: target.position.y.toFixed(3),
+                z: target.position.z.toFixed(3),
+                width: target.geometry.parameters.width,
+                height: target.geometry.parameters.height,
+                depth: target.geometry.parameters.depth
+            }))
+        );
+    }
+}
+
+window.addEventListener("keydown", event => {
+
+    if (event.repeat || event.code !== "F4") return;
+
+    event.preventDefault();
+
+    setHitboxDebug(!hitboxDebugEnabled);
+});
 
     const feedback = createUI(`
         position: absolute;
@@ -399,52 +494,7 @@ export function createAssembly(
     }
 
 
-    // ==========================================
-    // НЕВИДИМЫЕ ОБЛАСТИ УСТАНОВКИ
-    // ==========================================
-
-    function createTarget(
-        parent,
-        id,
-        position,
-        size
-    ) {
-
-        const material = new THREE.MeshBasicMaterial({
-
-            color: 0x00ff88,
-
-            transparent: true,
-
-            opacity: 0,
-
-            depthWrite: false,
-
-            side: THREE.DoubleSide
-        });
-
-        const mesh = new THREE.Mesh(
-
-            new THREE.BoxGeometry(...size),
-
-            material
-        );
-
-        mesh.position.set(...position);
-
-        mesh.userData.targetId = id;
-
-        mesh.userData.enabled = true;
-
-        mesh.userData.occupied = false;
-
-        parent.add(mesh);
-
-        targets.push(mesh);
-
-        return mesh;
-    }
-
+   function createTarget(
 
     // ==========================================
     // РАЗЪЁМЫ МАТЕРИНСКОЙ ПЛАТЫ
@@ -452,72 +502,62 @@ export function createAssembly(
 
     function createBoardTargets() {
 
-        // Общая область платы
+    // Координаты локальные относительно группы материнской платы.
+    // Её плоскость до установки лежит в XY, лицевая сторона — +Z.
 
-        createTarget(
+    const definitions = [
+        {
+            id: "board",
+            position: [0, 0, 0.018],
+            size: [0.65, 0.73, 0.01]
+        },
+        {
+            id: "cpu",
+            position: [-0.05, 0.12, 0.065],
+            size: [0.21, 0.21, 0.045]
+        },
+        {
+            id: "ram",
+            position: [0.19, 0.115, 0.075],
+            size: [0.17, 0.38, 0.045]
+        },
+        {
+            id: "ssd",
+            position: [-0.07, -0.035, 0.065],
+            size: [0.21, 0.055, 0.04]
+        },
+        {
+            id: "gpu",
+            position: [-0.03, -0.09, 0.08],
+            size: [0.44, 0.05, 0.04]
+        },
+        {
+            id: "secondaryPcie",
+            position: [-0.03, -0.20, 0.08],
+            size: [0.44, 0.12, 0.04]
+        },
+        {
+            id: "cooler",
+            position: [-0.05, 0.12, 0.115],
+            size: [0.22, 0.22, 0.05],
+            enabled: false
+        }
+    ];
+
+    for (const definition of definitions) {
+
+        const target = createTarget(
             motherboard,
-            "board",
-            [0, 0, 0.018],
-            [0.65, 0.73, 0.01]
+            definition.id,
+            definition.position,
+            definition.size
         );
 
-        // Сокет CPU
-
-        createTarget(
-            motherboard,
-            "cpu",
-            [-0.05, 0.12, 0.065],
-            [0.21, 0.21, 0.045]
-        );
-
-        // Слоты оперативной памяти
-
-        createTarget(
-            motherboard,
-            "ram",
-            [0.19, 0.115, 0.075],
-            [0.17, 0.38, 0.045]
-        );
-
-        // SSD M.2
-
-        createTarget(
-            motherboard,
-            "ssd",
-            [-0.07, -0.035, 0.065],
-            [0.21, 0.055, 0.04]
-        );
-
-        // Основной PCI Express
-
-        createTarget(
-            motherboard,
-            "gpu",
-            [-0.03, -0.09, 0.08],
-            [0.44, 0.05, 0.04]
-        );
-
-        // Дополнительные PCI Express
-
-        createTarget(
-            motherboard,
-            "secondaryPcie",
-            [-0.03, -0.20, 0.08],
-            [0.44, 0.12, 0.04]
-        );
-
-        // Место крепления кулера.
-        // Активируется после установки CPU.
-
-        const coolerTarget = createTarget(
-            motherboard,
-            "cooler",
-            [-0.05, 0.12, 0.115],
-            [0.22, 0.22, 0.05]
-        );
-
-        coolerTarget.userData.enabled = false;
+        if (definition.enabled === false) {
+            target.userData.enabled = false;
+        }
     }
+}
 
 
     // ==========================================

@@ -1,6 +1,11 @@
-import { createModelInstance } from "./modelLoader.js";
 import * as THREE from "three";
 import { CONFIG } from "./config.js";
+import { createModelInstance } from "./modelLoader.js";
+
+
+// ==============================
+// ПРОЦЕДУРНЫЕ ЗАГЛУШКИ
+// ==============================
 
 function addBox(group, w, h, d, x, y, z, color) {
 
@@ -21,6 +26,7 @@ function addBox(group, w, h, d, x, y, z, color) {
 
     return mesh;
 }
+
 
 function addFan(group, x, y, z, radius) {
 
@@ -53,11 +59,9 @@ function addFan(group, x, y, z, radius) {
             radius * 0.28,
             radius * 0.75,
             0.015,
-
             Math.sin(angle) * radius * 0.53,
             Math.cos(angle) * radius * 0.53,
             0,
-
             0x394657
         );
 
@@ -80,6 +84,7 @@ function addFan(group, x, y, z, radius) {
 
     fan.add(center);
 }
+
 
 function createCPU() {
 
@@ -117,6 +122,7 @@ function createCPU() {
     return group;
 }
 
+
 function createRAM() {
 
     const group = new THREE.Group();
@@ -149,6 +155,7 @@ function createRAM() {
 
     return group;
 }
+
 
 function createGPU() {
 
@@ -183,6 +190,7 @@ function createGPU() {
     return group;
 }
 
+
 function createMotherboard() {
 
     const group = new THREE.Group();
@@ -198,9 +206,7 @@ function createMotherboard() {
 
     board.name = "board-base";
 
-    // ==============================
-    // СОКЕТ ПРОЦЕССОРА
-    // ==============================
+    // Сокет процессора
 
     const socket = addBox(
         group,
@@ -210,77 +216,59 @@ function createMotherboard() {
     );
 
     socket.name = "cpu-socket";
-
     socket.userData.slotType = "cpu";
 
-    // ==============================
-    // ОПЕРАТИВНАЯ ПАМЯТЬ
-    // ==============================
+    // Слоты оперативной памяти
 
     for (let i = 0; i < 4; i++) {
 
         const slot = addBox(
             group,
             0.022, 0.38, 0.05,
-
             0.13 + i * 0.04,
             0.115,
             0.035,
-
             i % 2 === 0
                 ? 0x192433
                 : 0x8393a8
         );
 
         slot.name = `ram-slot-${i}`;
-
         slot.userData.slotType = "ram";
     }
 
-    // ==============================
-    // PCI EXPRESS
-    // ==============================
+    // PCI Express
 
     for (let i = 0; i < 3; i++) {
 
         const slot = addBox(
             group,
             0.42, 0.025, 0.055,
-
             -0.03,
             -0.09 - i * 0.075,
             0.04,
-
             0x202735
         );
 
         slot.name = `pcie-slot-${i}`;
-
         slot.userData.slotType = "gpu";
     }
 
-    // ==============================
-    // РАЗЪЁМ M.2
-    // ==============================
+    // Разъём M.2
 
     const m2 = addBox(
         group,
         0.16, 0.025, 0.035,
-
         -0.07,
         -0.035,
         0.03,
-
         0x8899aa
     );
 
     m2.name = "m2-slot";
-
     m2.userData.slotType = "ssd";
 
-    // ==============================
-    // ЗАДНЯЯ ПАНЕЛЬ
-    // ==============================
+    // Задняя панель
 
     addBox(
         group,
@@ -291,15 +279,13 @@ function createMotherboard() {
 
     return group;
 }
-// ==============================
-// ТВЕРДОТЕЛЬНЫЙ НАКОПИТЕЛЬ SSD
-// ==============================
+
 
 function createSSD() {
 
     const group = new THREE.Group();
 
-    // Основная плата SSD
+    // Плата накопителя
 
     addBox(
         group,
@@ -331,6 +317,8 @@ function createSSD() {
 
     return group;
 }
+
+
 function createPSU() {
 
     const group = new THREE.Group();
@@ -346,6 +334,7 @@ function createPSU() {
 
     return group;
 }
+
 
 function createCooler() {
 
@@ -374,6 +363,7 @@ function createCooler() {
 
     return group;
 }
+
 
 function createCase() {
 
@@ -412,7 +402,7 @@ function createCase() {
         );
     }
 
-    // Нижний отсек блока питания
+    // Отсек блока питания
 
     addBox(
         group,
@@ -424,6 +414,7 @@ function createCase() {
     return group;
 }
 
+
 const factories = {
     cpu: createCPU,
     ram: createRAM,
@@ -434,6 +425,11 @@ const factories = {
     cooler: createCooler,
     case: createCase
 };
+
+
+// ==============================
+// ПУБЛИЧНЫЕ ФУНКЦИИ
+// ==============================
 
 export function createComponents(scene) {
 
@@ -467,6 +463,7 @@ export function createComponents(scene) {
     return components;
 }
 
+
 export function animateComponents(components, time, delta) {
 
     components.forEach(model => {
@@ -482,11 +479,10 @@ export function animateComponents(components, time, delta) {
     });
 }
 
+
 export function createAssemblyComponent(id) {
 
-    const factory = factories[id];
-
-    if (!factory) {
+    if (!factories[id]) {
 
         throw new Error(
             `Неизвестное комплектующее: ${id}`
@@ -496,24 +492,22 @@ export function createAssemblyComponent(id) {
     const model = createSwappableModel(id);
 
     model.userData.id = id;
-
     model.userData.isAssemblyPart = true;
-
     model.userData.installed = false;
 
     return model;
 }
+
+
 // ==============================
 // GLB-МОДЕЛИ ПОВЕРХ ЗАГЛУШЕК
 // ==============================
 
-// Открыть страницу с ?models=procedural,
-// чтобы временно вернуть процедурные модели.
+// Страница с ?models=procedural показывает только заглушки
 const USE_GLB_MODELS =
     new URLSearchParams(window.location.search).get("models") !== "procedural";
 
-// Эти модели плоские: самая тонкая ось станет осью Z,
-// как у процедурных заглушек.
+// Плоские модели: самая тонкая ось станет осью Z
 const FLAT_MODELS = new Set([
     "cpu",
     "ram",
@@ -522,7 +516,7 @@ const FLAT_MODELS = new Set([
     "ssd"
 ]);
 
-// Ручная настройка после просмотра моделей.
+// Ручная настройка моделей.
 // rotation — поворот в радианах по осям X, Y, Z.
 // scale — дополнительный множитель размера.
 const MODEL_CONFIG = {
@@ -536,12 +530,13 @@ const MODEL_CONFIG = {
     case:        { rotation: [0, 0, 0], scale: 1 }
 };
 
-// Границы объекта в системе координат его родителя.
-// Не зависят от текущего положения объекта в мире.
-// Границы объекта в системе координат его родителя.
+
+// Границы объекта в системе координат его родителя
+
 function getBoundsInParentSpace(root) {
 
-    // Обновляем матрицы всего поддерева, а не только корня.
+    // Обновляем матрицы всего поддерева
+
     root.updateMatrixWorld(true);
 
     const box = new THREE.Box3();
@@ -561,7 +556,9 @@ function getBoundsInParentSpace(root) {
         let current = node;
 
         while (current && current !== root.parent) {
+
             matrix.premultiply(current.matrix);
+
             current = current.parent;
         }
 
@@ -575,11 +572,13 @@ function getBoundsInParentSpace(root) {
     return box;
 }
 
-// Автоматический поворот плоских моделей:
-// самая тонкая ось становится осью Z.
+
+// Автоматический поворот плоских моделей
+
 function getAutoOrientation(id, orient) {
 
     if (!FLAT_MODELS.has(id)) {
+
         return new THREE.Quaternion();
     }
 
@@ -613,12 +612,9 @@ function getAutoOrientation(id, orient) {
     return new THREE.Quaternion();
 }
 
+
 async function attachGLBModel(outer, id, placeholder) {
- const glbBox = getBoundsInParentSpace(orient);
-    if (glbBox.isEmpty()) {
-    console.warn(`GLB ${id} не содержит геометрии, оставляем заглушку`);
-    return;
-}
+
     const glb = await createModelInstance(id);
 
     const config = MODEL_CONFIG[id] ?? {
@@ -626,43 +622,46 @@ async function attachGLBModel(outer, id, placeholder) {
         scale: 1
     };
 
-    // 1. Ориентация: сначала автоматическая,
-    // затем ручная поправка из MODEL_CONFIG.
+    // 1. Ориентация: автоматическая и ручная поправка
 
     const orient = new THREE.Group();
 
     orient.add(glb);
 
-    orient.quaternion.identity();
-
     const autoRotation = getAutoOrientation(id, orient);
 
-    const manualRotation = new THREE.Quaternion()
-        .setFromEuler(
-            new THREE.Euler(...config.rotation)
-        );
+    const manualRotation = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(...config.rotation)
+    );
 
     orient.quaternion
         .copy(manualRotation)
         .multiply(autoRotation);
 
-    // 2. Подгонка размеров под заглушку
+    // 2. Габариты GLB-модели
 
-    const fit = new THREE.Group();
+    const glbBox = getBoundsInParentSpace(orient);
 
-    fit.add(orient);
+    if (glbBox.isEmpty()) {
+
+        console.warn(
+            `GLB ${id} не содержит геометрии, оставляем заглушку`
+        );
+
+        return;
+    }
+
+    const glbSize = glbBox.getSize(new THREE.Vector3());
+    const glbCenter = glbBox.getCenter(new THREE.Vector3());
+
+    // 3. Габариты заглушки
 
     const targetBox = getBoundsInParentSpace(placeholder);
 
     const targetSize = targetBox.getSize(new THREE.Vector3());
-
     const targetCenter = targetBox.getCenter(new THREE.Vector3());
 
-    const glbBox = getBoundsInParentSpace(orient);
-
-    const glbSize = glbBox.getSize(new THREE.Vector3());
-
-    const glbCenter = glbBox.getCenter(new THREE.Vector3());
+    // 4. Масштаб и положение
 
     const ratios = ["x", "y", "z"].map(axis =>
         glbSize[axis] > 0.0001
@@ -671,18 +670,28 @@ async function attachGLBModel(outer, id, placeholder) {
     );
 
     const scale = Math.min(...ratios) * config.scale;
-if (!Number.isFinite(scale) || scale <= 0) {
-    console.warn(`Не удалось вычислить масштаб для ${id}, оставляем заглушку`);
-    return;
-}
+
+    if (!Number.isFinite(scale) || scale <= 0) {
+
+        console.warn(
+            `Не удалось вычислить масштаб для ${id}, оставляем заглушку`
+        );
+
+        return;
+    }
+
+    const fit = new THREE.Group();
+
+    fit.add(orient);
+
     fit.scale.setScalar(scale);
 
     fit.position
         .copy(targetCenter)
         .sub(glbCenter.clone().multiplyScalar(scale));
 
-    // 3. Заменяем заглушку моделью.
-    // Невидимые области установки остаются в outer.
+    // 5. Заменяем заглушку моделью.
+    // Области установки остаются в outer.
 
     outer.remove(placeholder);
 
@@ -693,11 +702,12 @@ if (!Number.isFinite(scale) || scale <= 0) {
     );
 }
 
+
 function createSwappableModel(id) {
 
     const outer = new THREE.Group();
 
-    // Заглушка доступна сразу, поэтому сборка и осмотр
+    // Заглушка доступна сразу, поэтому осмотр и сборка
     // работают даже до окончания загрузки GLB.
 
     const placeholder = factories[id]();

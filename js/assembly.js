@@ -1228,11 +1228,6 @@ export function createAssembly(
         );
     }
 
-
-    // ==========================================
-    // ПРИКРЕПЛЕНИЕ УСТАНОВЛЕННОЙ ДЕТАЛИ
-    // ==========================================
-
     function attachPart(id, part) {
 
         switch (id) {
@@ -1272,7 +1267,7 @@ export function createAssembly(
                     "ZXY"
                 );
 
-                part.scale.setScalar(1);
+                part.scale.setScalar(0.8);
 
                 break;
             }

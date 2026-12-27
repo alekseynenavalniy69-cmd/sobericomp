@@ -1240,7 +1240,7 @@ export function createAssembly(
 
                 part.rotation.set(0, 0, 0);
 
-                part.scale.setScalar(0.3);
+                part.scale.setScalar(0.28);
 
                 const coolerTarget = targets.find(
                     target =>

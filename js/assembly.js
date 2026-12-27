@@ -632,9 +632,9 @@ export function createAssembly(
                 size: [0.65, 0.73, 0.01]
             },
             {
-                id: "cpu",
-                position: [-0.05, 0.12, 0.065],
-                size: [0.21, 0.21, 0.045]
+               id: "cpu",
+    position: [0.00, 0.12, 0.065],
+    size: [0.20, 0.20, 0.045]
             },
             {
                 id: "ram",

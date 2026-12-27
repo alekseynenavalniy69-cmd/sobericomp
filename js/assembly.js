@@ -639,7 +639,7 @@ export function createAssembly(
             },
             {
                 id: "ssd",
-                position: [0.4, -0.25, 0.065],
+                position: [0.2, -0.15, 0.065],
                 size: [0.21, 0.055, 0.04]
             },
             {

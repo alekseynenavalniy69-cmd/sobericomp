@@ -633,7 +633,7 @@ export function createAssembly(
             },
             {
                id: "cpu",
-    position: [0.07, 0.12, 0.065],
+    position: [0.05, 0.12, 0.065],
     size: [0.20, 0.20, 0.045]
             },
             {
@@ -658,7 +658,7 @@ export function createAssembly(
             },
             {
                 id: "cooler",
-                position: [0.07, 0.12, 0.115],
+                position: [0.05, 0.12, 0.115],
                 size: [0.22, 0.22, 0.05],
                 enabled: false
             }

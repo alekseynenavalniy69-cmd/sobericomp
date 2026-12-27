@@ -1,5 +1,5 @@
 import * as THREE from "three";
-
+import { createTeleport } from "./teleport.js";
 import {
     VRButton
 } from "three/addons/webxr/VRButton.js";
@@ -38,11 +38,12 @@ import {
 
 
 console.log("🚀 Инициализация СобериКомп v0.4.1");
+const xrRig = new THREE.Group();
+scene.add(xrRig);
 
+// ДОБАВЬ ЭТУ СТРОКУ:
+const teleport = createTeleport(scene, renderer, xrRig, camera);
 
-// ===============================
-// СЦЕНА
-// ===============================
 
 const scene = new THREE.Scene();
 
@@ -77,9 +78,7 @@ scene.add(camera);
 console.log("✅ Основная камера создана");
 
 
-// ===============================
-// РЕНДЕРЕР
-// ===============================
+
 
 const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -220,79 +219,67 @@ const xrRig = new THREE.Group();
 
 scene.add(xrRig);
 
+renderer.xr.addEventListener("sessionstart", () => {
+    // 1. Сохраняем положение камеры на ПК
+    desktopPosition.copy(camera.position);
+    desktopQuaternion.copy(camera.quaternion);
 
-// ===============================
-// ВХОД В VR
-// ===============================
-
-renderer.xr.addEventListener(
-    "sessionstart",
-    () => {
-
-        desktopPosition.copy(
-            camera.position
-        );
-
-        desktopQuaternion.copy(
-            camera.quaternion
-        );
-
-        if (desktop.controls.isLocked) {
-
-            desktop.controls.unlock();
-        }
-
-        menu.classList.add("hidden");
-
-        hud.classList.add("hidden");
-
-        xrRig.position.set(
-            CONFIG.player.spawn.x,
-            0,
-            CONFIG.player.spawn.z
-        );
-
-        xrRig.add(camera);
-
-        camera.position.set(0, 0, 0);
-
-        camera.rotation.set(0, 0, 0);
-
-        console.log("🥽 VR-режим активирован");
+    // 2. Освобождаем курсор мыши и скрываем десктопный интерфейс
+    if (desktop.controls.isLocked) {
+        desktop.controls.unlock();
     }
-);
-
-
-// ===============================
-// ВЫХОД ИЗ VR
-// ===============================
-
-renderer.xr.addEventListener(
-    "sessionend",
-    () => {
-
-        scene.add(camera);
-
-        camera.position.copy(
-            desktopPosition
-        );
-
-        camera.quaternion.copy(
-            desktopQuaternion
-        );
-
-        menu.classList.remove("hidden");
-
-        hud.classList.add("hidden");
-
-        console.log("🖥️ Возврат в Desktop");
+    if (interaction.isInspecting()) {
+        interaction.stopInspection(false);
     }
-);
+    menu.classList.add("hidden");
+    hud.classList.add("hidden");
+
+    // 3. Выставляем риг в точку спавна (пол = 0)
+    xrRig.position.set(
+        CONFIG.player.spawn.x,
+        0,
+        CONFIG.player.spawn.z
+    );
+    xrRig.rotation.set(0, 0, 0);
+
+    // 4. Привязываем камеру к VR-ригу
+    xrRig.add(camera);
+    camera.position.set(0, 0, 0);
+    camera.quaternion.identity();
+
+    // 5. Включаем точки телепортации
+    if (typeof teleport !== "undefined" && teleport.onSessionStart) {
+        teleport.onSessionStart();
+    }
+
+    console.log("🥽 VR-режим активирован");
+});
 
 
-// ===============================
-// ИЗМЕНЕНИЕ РАЗМЕРА ОКНА
-// ===============================
+renderer.xr.addEventListener("sessionend", () => {
+    // 1. Возвращаем камеру обратно в корень сцены
+    scene.add(camera);
+    camera.position.copy(desktopPosition);
+    camera.quaternion.copy(desktopQuaternion);
+
+    // 2. Если в VR оставался открыт осмотр — закрываем его
+    if (interaction.isInspecting()) {
+        interaction.stopInspection(false);
+    }
+
+    // 3. Прячем точки телепортации
+    if (typeof teleport !== "undefined" && teleport.onSessionEnd) {
+        teleport.onSessionEnd();
+    }
+
+    // 4. Возвращаем стартовое меню на монитор
+    menu.classList.remove("hidden");
+    hud.classList.add("hidden");
+
+    console.log("🖥️ Возврат в Desktop");
+});
+
+
 
 window.addEventListener("resize", () => {
 

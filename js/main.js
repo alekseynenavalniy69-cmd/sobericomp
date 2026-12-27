@@ -307,7 +307,36 @@ window.addEventListener("resize", () => {
     );
 });
 
+// ===============================
+// WEBXR КОНТРОЛЛЕРЫ И ЛУЧИ
+// ===============================
+const controller1 = renderer.xr.getController(0);
+const controller2 = renderer.xr.getController(1);
+xrRig.add(controller1);
+xrRig.add(controller2);
 
+// Визуальный луч из контроллера
+function buildControllerRay() {
+    const geometry = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -1)
+    ]);
+    const material = new THREE.LineBasicMaterial({
+        color: 0x00d9ff,
+        transparent: true,
+        opacity: 0.6
+    });
+    const line = new THREE.Line(geometry, material);
+    line.name = "ray";
+    line.scale.z = 3; // Длина луча 3 метра
+    return line;
+}
+
+controller1.add(buildControllerRay());
+controller2.add(buildControllerRay());
+
+// Передаём контроллеры во взаимодействие
+interaction.setupXR(controller1, controller2);
 // ===============================
 // ИГРОВОЙ ЦИКЛ
 // ===============================
